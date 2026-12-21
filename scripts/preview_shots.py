@@ -38,6 +38,39 @@ with sync_playwright() as p:
     out["action_bar_count"] = pg.locator(".action-bar").count()
     out["receipt_count"] = pg.locator(".receipt").count()
     out["live_panel_count"] = pg.locator("#live-panel").count()
+    out["audit_input"] = pg.locator("#audit-input").count()
+    out["audit_box"] = pg.locator("#audit").bounding_box()
+    out["cross_cards"] = pg.locator(".cross-card").count()
+    out["gap_cards"] = pg.locator(".gap-card").count()
+    out["qcross_count"] = pg.locator(".qcross").count()
+    out["week_banner_hidden_today"] = pg.locator("#week-banner").get_attribute("hidden") is not None
+
+    # ---------- 1b) 복붙 즉시 감별기: 예시 2개 + 링크 없는 답변 + 직접 입력 ----------
+    pg.locator("[data-audit-example=dental]").click(); pg.wait_for_timeout(800)
+    out["audit_dental_badge"] = pg.locator("#audit-result .signal-badge").first.inner_text()
+    out["audit_dental_headline"] = pg.locator("#audit-result .audit-headline").inner_text()
+    out["audit_dental_domains"] = pg.locator("#audit-result .audit-domains").inner_text().replace("\n", " ")[:220]
+    out["audit_dental_actions"] = pg.locator("#audit-result .audit-actions").inner_text().replace("\n", " | ")[:200]
+    out["audit_dental_cited"] = pg.locator("#audit-result").inner_text().count("GenRank.com 실측 인용에도")
+    pg.locator("#audit").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_audit_dental.png")
+    pg.locator("[data-audit-example=insurance]").click(); pg.wait_for_timeout(800)
+    out["audit_ins_badge"] = pg.locator("#audit-result .signal-badge").first.inner_text()
+    out["audit_ins_headline"] = pg.locator("#audit-result .audit-headline").inner_text()
+    out["audit_ins_actions"] = pg.locator("#audit-result .audit-actions").inner_text().replace("\n", " | ")[:200]
+    pg.locator("#audit").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_audit_insurance.png")
+    pg.fill("#audit-input", "사랑니 발치 잘하는 치과는 어디인가요? 가까운 동네 치과에서 상담받아 보세요. 링크는 따로 없습니다.")
+    pg.locator("#audit-run").click(); pg.wait_for_timeout(700)
+    out["audit_nolink_headline"] = pg.locator("#audit-result .audit-headline").inner_text()
+    out["audit_nolink_badge"] = pg.locator("#audit-result .signal-badge").first.inner_text()
+    reqs = []
+    pg.on("request", lambda r: reqs.append(r.url))
+    pg.fill("#audit-input", "치과 추천: [hira.or.kr](https://www.hira.or.kr/x) 그리고 blog.naver.com/foo")
+    pg.locator("#audit-run").click(); pg.wait_for_timeout(700)
+    out["audit_input_links"] = pg.locator("#audit-result .audit-headline").inner_text()
+    out["audit_requests_after_input"] = [u for u in reqs if "127.0.0.1" not in u][:5]
+    reqs.clear()
 
     # 첫 화면 아래 요소 스크린샷
     pg.locator(".action-bar").first.scroll_into_view_if_needed(); pg.wait_for_timeout(200)
@@ -157,6 +190,24 @@ with sync_playwright() as p:
     else:
         out["live_key_test"] = "GENRANK_API_KEY 없음 — 성공 경로 생략"
 
+    # ---------- 8b) 새 측정 주 자동 알림 배너 (현재 날짜를 2026-12-28로 고정) ----------
+    try:
+        ctxb = b.new_context(viewport={"width": 1440, "height": 900})
+        pgb = ctxb.new_page()
+        pgb.add_init_script("""(() => { const RealDate = Date; const fixed = new RealDate('2026-12-28T09:00:00+09:00').getTime();
+          class MockDate extends RealDate { constructor(...a) { if (a.length === 0) super(fixed); else super(...a); } static now() { return fixed; } }
+          window.Date = MockDate; })();""")
+        pgb.goto(BASE + "/index.html", wait_until="networkidle"); pgb.wait_for_timeout(400)
+        out["week_banner_future_hidden_attr"] = pgb.locator("#week-banner").get_attribute("hidden")
+        out["week_banner_future_text"] = pgb.locator("#week-banner").inner_text()[:220] if pgb.locator("#week-banner").get_attribute("hidden") is None else ""
+        pgb.screenshot(path="scratch/qa_week_banner.png")
+        if pgb.locator("#week-refresh").count():
+            pgb.locator("#week-refresh").click(); pgb.wait_for_timeout(2500)
+            out["week_banner_refresh_status"] = pgb.locator("#live-status").inner_text()[:140]
+        ctxb.close()
+    except Exception as e:
+        out["week_banner_error"] = str(e)[:200]
+
     # ---------- 9) 단독 질문 페이지 · 분야 · 지역 페이지 ----------
     ctx3, pg3, errs3 = new_desktop(b)
     pg3.goto(BASE + "/q/health-dental-best-wisdom-ttooth/index.html", wait_until="domcontentloaded") if False else None
@@ -179,7 +230,9 @@ with sync_playwright() as p:
     out["r_genrank_cat_region_links"] = pg3.locator('a[href^="https://www.genrank.com/ko-kr/c/"][href$="/r/cheonan"]').count()
     pg3.goto(BASE + "/regions/index.html", wait_until="networkidle")
     out["regions_genrank_links"] = pg3.locator('a[href^="https://www.genrank.com/ko-kr/r/"]').count()
+    pg3.goto(BASE + "/about/index.html", wait_until="networkidle")
     out["about_genrank_sections"] = pg3.evaluate("document.querySelector('main').innerText.includes('실시간 API v2 재조회') && document.querySelector('main').innerText.includes('genrank_api.py')")
+    out["about_v3_section"] = pg3.evaluate("document.querySelector('main').innerText.includes('09 · NEW IN V3') && document.querySelector('main').innerText.includes('교차 오염') && document.querySelector('main').innerText.includes('weekly-genrank-refresh.yml')")
     out["static_errors"] = list(errs3)
     ctx3.close()
 
@@ -193,6 +246,13 @@ with sync_playwright() as p:
     out["mobile_scroll_w"] = m.evaluate("document.documentElement.scrollWidth")
     out["mobile_client_w"] = m.evaluate("document.documentElement.clientWidth")
     out["mobile_gamham"] = m.locator("#gamham").is_visible()
+    out["mobile_gamham_sample_btn"] = m.locator("#gamham [data-gm=sample-add]").count()
+    m.locator("[data-audit-example=dental]").click(); m.wait_for_timeout(800)
+    m.locator("#audit").scroll_into_view_if_needed(); m.wait_for_timeout(200)
+    m.screenshot(path="scratch/qa_mobile_audit.png")
+    out["mobile_audit_badge"] = m.locator("#audit-result .signal-badge").first.inner_text()
+    sw, cw = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    out["mobile_after_audit_w"] = [sw, cw]
     m.locator(".action-bar").first.scroll_into_view_if_needed(); m.wait_for_timeout(200)
     m.screenshot(path="scratch/qa_mobile_action_bar.png")
     m.locator(".receipt").first.scroll_into_view_if_needed(); m.wait_for_timeout(200)

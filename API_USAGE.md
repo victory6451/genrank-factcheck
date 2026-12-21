@@ -88,15 +88,25 @@ AI 합의도: 0% · 1순위가 서로 다른 수: 4곳 · 최다 인용: map.nav
   브라우저 직접 호출은 CORS로 막힐 수 있습니다. 그 경우에도 패널은 원인을 안내하고 스냅샷으로 계속 감별하며,
   같은 조회는 `genrank_api.py`로 터미널에서 할 수 있습니다.)
 
-## 5. 스냅샷 수집 (`scripts/collect_snapshot.py`)
+## 5. 스냅샷 수집 (`scripts/collect_snapshot.py`)와 주간 자동 갱신
 
 ```bash
 python3 scripts/collect_snapshot.py --max-calls 85   # 이어서 재개 가능
 python3 scripts/collect_snapshot.py --assemble-only  # 캐시에서 data/snapshot.json 재조립
 python3 scripts/classify_sources.py                  # 인용 도메인 6분류 → data/classification.json
-python3 scripts/analyze.py                           # → data/site-data.json, data/summary.json
+python3 scripts/analyze.py                           # → data/site-data.json(교차 오염·10주 시계열·cited_domains 포함), data/summary.json
 SITE_URL="https://victory6451.github.io/genrank-factcheck" python3 scripts/build_site.py
 ```
+
+**자동 갱신:** `.github/workflows/weekly-genrank-refresh.yml` 이 매주 일요일 01:00 KST(`cron: '0 16 * * 6'`)에
+위 네 스크립트를 차례로 실행하고 `gh-pages` 브랜치를 다시 배포합니다. 저장소 Secret 에 `GENRANK_API_KEY` 를
+추가하면 새 측정 주의 응답 194건을 자동으로 받아 옵니다(없으면 수집을 건너뛰고 기존 스냅샷으로 재빌드).
+
+**브라우저 쪽:** `web/app.js` `checkWeekBanner()` 는 현재 날짜(KST)가 `meta.next_week_start`(=`week_start` + 7일)를
+넘기면 상단에 ‘새 측정 주가 시작되었습니다’ 배너를 띄우고, **[최신 응답 다시 불러오기]** 버튼으로
+`GET /questions/{slug}/results` 를 바로 다시 호출합니다. 첫 화면의 **복붙 즉시 감별기**는
+`assets/domain_buckets.json`(906 도메인)과 `assets/cited_domains.json`(GenRank 인용 도메인 808개 색인,
+`analyze.py` 가 매번 다시 생성)을 내려받아 붙여넣은 답변의 출처를 브라우저 안에서만 분류·대조합니다.
 
 ## 6. 규칙 · 한계
 

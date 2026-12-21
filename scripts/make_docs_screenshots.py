@@ -1,0 +1,91 @@
+"""docs/screenshots/ — 실제 모바일(390px)·데스크톱(1440px) 플레이테스트 스크린샷 생성.
+
+사용: (site/ 를 8765 포트로 서빙한 뒤)
+  python3 scripts/make_docs_screenshots.py [BASE]
+
+생성 파일: docs/screenshots/{desktop_home,desktop_audit,desktop_cross,desktop_timeline,
+          desktop_question_cross,mobile_home,mobile_audit,mobile_cross,mobile_timeline,
+          mobile_question,mobile_category_history}.png
+"""
+import os
+import sys
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765"
+OUT = os.path.join("docs", "screenshots")
+os.makedirs(OUT, exist_ok=True)
+
+
+def scroll_to(pg, selector, offset=-10):
+    pg.evaluate(
+        """(sel) => { const el = document.querySelector(sel); if (!el) return;
+                     const y = el.getBoundingClientRect().top + window.scrollY - 14; window.scrollTo(0, y); }""",
+        selector,
+    )
+    pg.wait_for_timeout(280)
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+
+    # ---------------- 데스크톱 1440×1000 ----------------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+    pg = ctx.new_page()
+    pg.goto(BASE + "/index.html", wait_until="networkidle")
+    pg.wait_for_timeout(400)
+    pg.screenshot(path=os.path.join(OUT, "desktop_home.png"))
+
+    pg.locator("[data-audit-example=dental]").click()
+    pg.wait_for_timeout(900)
+    scroll_to(pg, "#audit")
+    pg.screenshot(path=os.path.join(OUT, "desktop_audit.png"))
+
+    scroll_to(pg, "#cross")
+    pg.screenshot(path=os.path.join(OUT, "desktop_cross.png"))
+
+    scroll_to(pg, "#timeline")
+    pg.screenshot(path=os.path.join(OUT, "desktop_timeline.png"))
+
+    pg.goto(BASE + "/q/health-dental-best-wisdom-tooth/index.html", wait_until="networkidle")
+    pg.wait_for_timeout(300)
+    scroll_to(pg, ".qcross")
+    pg.screenshot(path=os.path.join(OUT, "desktop_question_cross.png"))
+    ctx.close()
+
+    # ---------------- 모바일 390×844 (iPhone급) ----------------
+    mctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
+    m = mctx.new_page()
+    m.goto(BASE + "/index.html", wait_until="networkidle")
+    m.wait_for_timeout(400)
+    m.screenshot(path=os.path.join(OUT, "mobile_home.png"))
+
+    m.locator("[data-audit-example=dental]").click()
+    m.wait_for_timeout(900)
+    scroll_to(m, "#audit")
+    m.screenshot(path=os.path.join(OUT, "mobile_audit.png"))
+
+    scroll_to(m, "#cross")
+    m.screenshot(path=os.path.join(OUT, "mobile_cross.png"))
+
+    scroll_to(m, "#timeline")
+    m.screenshot(path=os.path.join(OUT, "mobile_timeline.png"))
+
+    m.goto(BASE + "/q/services-health-dental--cheonan/index.html", wait_until="networkidle")
+    m.wait_for_timeout(300)
+    scroll_to(m, ".qcross")
+    m.screenshot(path=os.path.join(OUT, "mobile_question.png"))
+
+    m.goto(BASE + "/c/services-health-dental/index.html", wait_until="networkidle")
+    m.wait_for_timeout(300)
+    m.evaluate("""() => { const hs = Array.from(document.querySelectorAll('h3.sec-title'));
+                  const h = hs.find(x => x.innerText.indexOf('10') >= 0 && x.innerText.indexOf('순위 흐름') >= 0);
+                  if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 14); }""")
+    m.wait_for_timeout(300)
+    m.screenshot(path=os.path.join(OUT, "mobile_category_history.png"))
+
+    sw = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    print("mobile scrollWidth/clientWidth:", sw)
+    mctx.close()
+    b.close()
+
+print("saved →", OUT, sorted(os.listdir(OUT)))

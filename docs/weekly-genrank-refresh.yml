@@ -1,0 +1,106 @@
+name: Weekly GenRank refresh (매주 일요일 01:00 KST)
+
+# GenRank.com은 매주 일요일 00:00 KST에 새 측정 주를 시작합니다(한국어 주간 지수).
+# 이 워크플로는 일요일 01:00 KST(= 토요일 16:00 UTC, cron '0 16 * * 6')에
+#   collect_snapshot.py  →  classify_sources.py  →  analyze.py  →  build_site.py
+# 를 차례로 실행하고 gh-pages 브랜치를 자동으로 다시 배포합니다.
+#
+# 준비: 저장소 Settings → Secrets and variables → Actions 에
+#       GENRANK_API_KEY (GenRank.com API v2 키) 를 이름 있는 Secret 으로 추가하세요.
+#       키가 없으면 수집을 건너뛰고 기존 스냅샷으로 재빌드만 합니다(경고 표시).
+on:
+  schedule:
+    - cron: '0 16 * * 6'   # 16:00 UTC 토요일 == 01:00 KST 일요일
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-genrank-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Checkout previous gh-pages (OG 이미지·웹폰트 이어받기)
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: prev-gh-pages
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install optional build deps (OG 이미지·웹폰트 서브셋)
+        run: pip install --quiet pillow fonttools
+
+      - name: Check GENRANK_API_KEY secret
+        id: keycheck
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: |
+          if [ -z "$GENRANK_API_KEY" ]; then
+            echo "::warning::GENRANK_API_KEY secret 이 없어 API 수집을 건너뛰고 현재 스냅샷으로 재빌드합니다. 저장소 Settings → Secrets and variables → Actions 에 GENRANK_API_KEY 를 추가하세요."
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 1) Collect fresh snapshot from GenRank.com API v2
+        if: steps.keycheck.outputs.has_key == 'true'
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python3 scripts/collect_snapshot.py --max-calls 250
+
+      - name: 2) Classify citation domains (6 buckets)
+        run: python3 scripts/classify_sources.py
+
+      - name: 3) Analyze — 지표·교차 오염 탐지·10주 시계열 교차 검증
+        run: python3 scripts/analyze.py
+
+      - name: 4) Build static site (94 pages + sitemap + JSON)
+        env:
+          SITE_URL: https://victory6451.github.io/genrank-factcheck
+        run: python3 scripts/build_site.py
+
+      - name: 5) Restore web fonts / OG images that CI could not regenerate
+        run: |
+          mkdir -p site/assets/fonts site/og
+          if [ -d prev-gh-pages/assets/fonts ] && [ -z "$(ls -A site/assets/fonts 2>/dev/null)" ]; then
+            cp -a prev-gh-pages/assets/fonts/. site/assets/fonts/
+            echo "restored fonts from previous gh-pages"
+          fi
+          if [ -d prev-gh-pages/og ]; then
+            cp -an prev-gh-pages/og/. site/og/ 2>/dev/null || true
+            echo "og images: $(ls site/og | wc -l)"
+          fi
+
+      - name: 6) Publish site/ to gh-pages
+        run: |
+          cd "$RUNNER_TEMP"
+          git clone --depth 1 --branch gh-pages \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" pages
+          rsync -a --delete --exclude .git "$GITHUB_WORKSPACE/site/" pages/
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes to publish"
+          else
+            git commit -m "chore: weekly GenRank refresh ($(date -u +%Y-%m-%d)) — collect → classify → analyze → build → gh-pages"
+            git push origin gh-pages
+            echo "published: $(git rev-parse --short HEAD)"
+          fi

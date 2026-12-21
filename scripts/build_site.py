@@ -31,7 +31,7 @@ WEB = os.path.join(ROOT, "web")
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 # 정적 자원 캐시 버스트: HTML을 새로 받은 방문자가 예전 JS/CSS를 쓰지 않도록 버전을 붙인다
-ASSET_VER = "20261222b"
+ASSET_VER = "20261222c"
 
 # 신호등 판정 기준 (app.js의 verdict()와 동일하게 유지)
 VERDICT_GOOD = 20.0
@@ -491,9 +491,10 @@ def render_report(S, q, root, standalone=False, live=None):
              '</dl></div>')
     h.append('</section>')
 
-    # 지금 할 행동 액션 바 → AI 추천 영수증
+    # 지금 할 행동 액션 바 → AI 추천 영수증 → 교차 오염 탐지 카드
     h.append(render_action_bar(S, q, root, standalone=standalone))
     h.append(render_receipt(q, meta))
+    h.append(render_cross_card_question(q))
 
     # AI 6곳 비교 카드
     h.append('<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>')
@@ -512,6 +513,213 @@ def write(path, content):
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w", encoding="utf-8") as f:
         f.write(content)
+
+
+# ------------------------------------------------------------------ 교차 오염(단일 출처 동시 점령) 탐지기
+def render_cross_card(h):
+    top = ' <span class="cross-top">이 질문 최다 인용</span>' if h.get("is_top_domain") else ""
+    return (
+        '<article class="cross-card">'
+        f'<p class="cross-card-top"><span class="tag tag-{esc(h["bucket"])}">{esc(short(h["bucket"]))}</span>'
+        f'<span class="cross-ai">AI {h["n_models"]}곳 동시 인용</span></p>'
+        f'<h3 class="cross-card-q">“{esc(h["text"])}”</h3>'
+        f'<p class="cross-card-dom"><span class="cross-dom-name">{esc(h["domain"])}</span>{top}'
+        f'<span class="cross-dom-meta">{h["count"]}건 · 이 질문 인용의 {h["share"]}%</span></p>'
+        f'<p class="cross-card-models">{esc(" · ".join(h["models"]))}</p>'
+        f'<p class="cross-card-foot"><a href="q/{esc(h["slug"])}/index.html">이 질문 감별 리포트 보기</a>'
+        f'<span>공공·공식 {h["official_share"]}% 대 상업·블로그 {h["commercial_share"]}%</span></p>'
+        '</article>'
+    )
+
+
+def render_cross_section(S):
+    cr = S["cross"]
+    td = cr.get("top_domains") or []
+    mono = cr["monopoly"]
+    facts = []
+    if mono.get("max"):
+        m = mono["max"]
+        facts.append(
+            f'<li><strong>단일 출처 독점</strong> — 질문 {mono["questions"]}개({mono["share"]}%)에서 최다 도메인 한 곳이 인용의 {mono["threshold"]}% 이상을 차지했습니다. '
+            f'평균 최다 도메인 점유율 {mono["avg_share"]}%, 최고는 “{esc(m["text"])}”의 <strong>{esc(m["domain"])} {m["share"]}%</strong>('
+            f'{m["count"]}건/{m["total_citations"]}건)입니다.</li>')
+    if len(td) >= 2:
+        a, b = td[0], td[1]
+        facts.append(
+            f'<li><strong>가장 많이 겹친 도메인</strong> — {esc(a["domain"])}({esc(short(a["bucket"]))})이 {a["cases"]}개 질문에서 최대 {a["max_models"]}곳 AI에 동시 인용(총 {a["citations"]}건), '
+            f'{esc(b["domain"])}({esc(short(b["bucket"]))})이 {b["cases"]}개 질문에서 최대 {b["max_models"]}곳 AI에 동시 인용(총 {b["citations"]}건)입니다.</li>')
+    facts.append(
+        f'<li><strong>공공·공식·언론 등 {cr.get("shared_good_cases", 0)}건은 오염에서 제외</strong> — 여러 AI가 같은 공식·언론 자료를 함께 인용한 것은 오염이 아니라 근거이기 때문입니다.</li>')
+    cards = "".join(render_cross_card(h) for h in cr.get("highlights") or [])
+    drows = []
+    for d in td:
+        q = S["questions"].get(d.get("example_slug")) or {}
+        qlink = (f'<a href="q/{esc(d["example_slug"])}/index.html">“{esc(q.get("text", ""))}”</a>'
+                 if d.get("example_slug") else "—")
+        drows.append(f'<tr><td class="em">{esc(d["domain"])}</td><td>{tag(d["bucket"])}</td>'
+                     f'<td class="r">{d["cases"]}개</td><td class="r">{d["max_models"]}곳</td><td class="r">{d["citations"]}건</td><td>{qlink}</td></tr>')
+    table = ('<div class="table-card"><div class="table-scroll"><table class="data-table cross-table"><thead><tr>'
+             '<th>도메인</th><th>감별기 분류</th><th class="r">동시 인용 질문</th><th class="r">최대 AI 수</th><th class="r">총 인용</th><th>대표 사례 질문</th>'
+             '</tr></thead><tbody>' + "".join(drows) + '</tbody></table></div></div>')
+    return f'''
+  <section class="section" id="cross">
+    <div class="section-head">
+      <p class="eyebrow">새 기능 ① · 교차 오염 탐지기</p>
+      <h2>서로 다른 AI가 같은 질문에서 똑같은 블로그·업체를 근거로 썼다</h2>
+      <p class="lede">AI 6곳의 답변에 붙은 인용 URL {cr["n_citations"]:,}건을 도메인별로 역추적했습니다. 같은 질문에서 2곳 이상의 AI가 똑같은 상업·블로그 도메인을 동시에 인용한 경우를 ‘교차 오염’으로 셌습니다.</p>
+    </div>
+    <div class="cross-summary">
+      <p class="cross-headline">질문 {cr["n_questions"]}개 중 <strong>{cr["n_questions_affected"]}개({cr["affected_share"]}%)</strong>에서 2곳 이상의 AI가 같은 상업·블로그 도메인을 동시에 인용 — 모두 <strong class="num">{cr["n_cases"]}건</strong>, 그중 {cr["triple_cases"]}건은 3곳 이상 AI가 같은 도메인을 근거로 들었습니다.</p>
+      <ul class="cross-facts">{''.join(facts)}</ul>
+    </div>
+    <div class="cross-cards">{cards}</div>
+    {table}
+    <p class="note">정의 — 같은 질문에서 서로 다른 AI 2곳 이상의 답변 인용 목록에 같은 ‘상업·블로그’(커뮤니티·블로그·SNS / 상업·중개 플랫폼 / 자사 공식 홈페이지) 도메인이 등장한 (질문, 도메인) 쌍입니다. 한 AI가 같은 도메인을 여러 번 인용한 것은 제외하며, 공공·공식·언론·기타 도메인은 오염으로 세지 않습니다. 같은 출처를 여러 AI가 근거로 삼았다는 사실이 곧 광고나 조작을 뜻하지는 않지만, 한 업체·블로그가 여러 AI 답변의 근거를 동시에 점령한 상태를 소비자가 알아챌 수 있게 표시한 것입니다.</p>
+  </section>
+'''
+
+
+# ------------------------------------------------------------------ 10주 시계열 × 공공 데이터 교차 검증
+def spark_svg(ranks, weeks):
+    pts = [(i, r) for i, r in enumerate(ranks) if isinstance(r, (int, float))]
+    if len(pts) < 2:
+        return '<span class="spark-empty">—</span>'
+    w, h = 116, 28
+    maxr = max(r for _, r in pts)
+    spread = max(maxr - 1, 1)
+    n = max(len(ranks) - 1, 1)
+
+    def X(i):
+        return 5 + i / n * (w - 10)
+
+    def Y(r):
+        return 4 + (r - 1) / spread * (h - 8)
+
+    segs, cur = [], []
+    for i, r in enumerate(ranks):
+        if not isinstance(r, (int, float)):
+            if len(cur) > 1:
+                segs.append(cur)
+            cur = []
+            continue
+        cur.append((X(i), Y(r)))
+    if len(cur) > 1:
+        segs.append(cur)
+    lines = ""
+    for seg in segs:
+        p = " ".join(f"{x:.1f},{y:.1f}" for x, y in seg)
+        lines += f'<polyline points="{p}" fill="none" stroke="#3182F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    lx, ly = segs[-1][-1]
+    lines += f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="3" fill="#3182F6"/>'
+    label = "주별 순위: " + " → ".join((str(r) if isinstance(r, (int, float)) else "—") for r in ranks)
+    return (f'<svg class="spark" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(label)}">'
+            f'<title>{esc(label)}</title>{lines}</svg>')
+
+
+def render_gap_card(z, S):
+    if z.get("genrank_rank"):
+        rank_txt = f'GenRank {esc(S["categories"][z["category_key"]]["name"])} 순위 {z["genrank_rank"]}위'
+        d = z.get("genrank_delta")
+        rank_txt += (" · 지난주 비교 불가" if d is None else
+                     f' · 지난주 대비 ▲{d}' if d > 0 else
+                     f' · 지난주 대비 ▼{abs(d)}' if d < 0 else " · 지난주와 동일")
+    else:
+        rank_txt = "GenRank 카테고리 상위 20위 밖"
+    return (
+        '<article class="gap-card">'
+        f'<p class="gap-kicker">AI {z["n_models"]}/{z["named_models"]}곳이 1순위로 지명 · 공공·공식 인용 0%</p>'
+        f'<h3 class="gap-q">“{esc(z["text"])}”</h3>'
+        f'<p class="gap-pick">{esc(z["top1"])} <span>{rank_txt}</span></p>'
+        f'<p class="gap-meta">인용 {z["total_citations"]}건 전부 상업·블로그 · 공공·공식 0건 · '
+        f'<a href="q/{esc(z["slug"])}/index.html">질문 감별 리포트 보기 →</a></p>'
+        '</article>'
+    )
+
+
+def render_timeline_section(S):
+    tl = S["timeline"]
+    weeks = tl.get("weeks") or []
+    t1 = tl["top1"]
+    gaps = "".join(render_gap_card(z, S) for z in tl.get("zero_public_cases") or [])
+    rows = []
+    for c in tl.get("categories") or []:
+        cur = esc(c.get("current_rank1") or "—")
+        sp = spark_svg(c.get("current_rank1_ranks") or [], weeks)
+        rows.append(
+            f'<tr><td><a href="c/{esc(c["key"])}/index.html">{esc(c["name"])}</a></td>'
+            f'<td><strong>{cur}</strong><span class="sub">10주 중 {c.get("current_rank1_weeks_at_1", 0)}주 1위 · 1위 교체 {c.get("changes", 0)}회</span></td>'
+            f'<td class="tl-spark-cell">{sp}</td>'
+            f'<td class="r">{c.get("official_share", 0)}%</td></tr>')
+    table = ('<div class="table-card"><div class="table-scroll"><table class="data-table tl-table"><thead><tr>'
+             '<th>분야</th><th>최신 1위 브랜드</th><th>10주 순위 흐름 <span class="th-sub">위가 1위</span></th><th class="r">공공·공식 인용</th>'
+             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div></div>')
+    return f'''
+  <section class="section" id="timeline">
+    <div class="section-head">
+      <p class="eyebrow">새 기능 ② · {tl["n_weeks"]}주 시계열 × 공공 데이터 교차 검증</p>
+      <h2>AI가 1순위로 민 곳, GenRank 순위에서도 상위일까</h2>
+      <p class="lede">GenRank API v2의 분야별 순위 이력({esc(str(tl.get("from_week")))} ~ {esc(str(tl.get("to_week")))}, {tl["n_weeks"]}주)과 인용 출처 감별을 나란히 놓았습니다. 순위가 움직이는 동안 AI 답변의 공공 근거는 함께 오르지 않았다는 점을 교차 검증했습니다.</p>
+    </div>
+    <p class="tl-line">AI 6곳이 1순위로 민 {t1["total"]}건 가운데 GenRank 카테고리 상위 {t1["ranking_depth"]}위 안의 브랜드는 <strong>{t1["matched"]}건({t1["matched_share"]}%)</strong>뿐이었고, 1위 브랜드를 1순위로 꼽은 경우는 <strong>{t1["matched_rank1"]}건</strong>이었습니다. 같은 기간 12개 분야의 1위 자리는 모두 <strong>{tl["total_rank1_changes"]}번</strong> 바뀌었습니다.</p>
+    <h3 class="sec-title"><span class="sec-en">GAP · 공공 인용 0건</span>공공·공식 인용이 0건인데 AI들이 한목소리로 추천한 곳</h3>
+    <p class="note">공공·공식기관 인용이 단 한 건도 없는 질문 {tl["zero_public_total"]}개 중, AI 2곳 이상이 같은 곳을 1순위로 꼽은 사례입니다. GenRank 카테고리 순위(측정 주 {esc(S["meta"]["week_start"])})와 나란히 보여 줍니다.</p>
+    <div class="gap-cards">{gaps}</div>
+    <h3 class="sec-title"><span class="sec-en">RANK HISTORY · {tl["n_weeks"]} WEEKS</span>{tl["n_weeks"]}주간 1위 브랜드의 순위 흐름</h3>
+    {table}
+    <p class="note">GenRank API v2 <code>/categories/{{key}}/history</code>의 주별 순위(측정 주 {esc(str(tl.get("from_week")))} ~ {esc(str(tl.get("to_week")))} 시작 주)를 최신 1위 브랜드 기준으로 그렸습니다. 점선 없이 이어진 선이 위에 있을수록 상위 순위이며, 방법론 대 버전이 바뀐 주(2026-12-06 v7.0)에는 비교에 유의하세요. ‘AI 1순위 추천 ↔ GenRank 순위’ 대조는 브랜드명 문자열이 일치(공백 무시·포함 관계)하는 경우만 셌습니다.</p>
+  </section>
+'''
+
+
+def render_audit_html(S):
+    nb = S["meta"].get("domain_bucket_count", 0)
+    nc = len(S.get("cited_domains") or {})
+    return (
+        '<section class="audit" id="audit" aria-labelledby="audit-title">'
+        '<div class="audit-head"><h2 id="audit-title">AI 추천 복붙 즉시 감별기</h2>'
+        '<span class="audit-tag">붙여넣기 3초 감별</span></div>'
+        '<label class="sr-only" for="audit-input">AI 추천 답변 붙여넣기</label>'
+        '<textarea id="audit-input" class="audit-input" rows="4" spellcheck="false" '
+        'placeholder="ChatGPT·Gemini·네이버 AI에게 방금 받은 추천 답변을 그대로 붙여 넣으세요(링크가 있으면 함께). 예) “사랑니 발치 잘하는 치과 추천해 줘” 답변"></textarea>'
+        '<div class="audit-bar">'
+        '<button type="button" class="btn btn-primary" id="audit-run">복붙 즉시 감별</button>'
+        '<button type="button" class="btn btn-ghost" data-audit-example="dental">치과 추천 답글 예시</button>'
+        '<button type="button" class="btn btn-ghost" data-audit-example="insurance">보험 추천 답글 예시</button>'
+        f'<span class="audit-hint">붙여넣은 내용은 서버로 보내지 않고 이 브라우저에서만 분석합니다 · 도메인 분류 사전 {nb}개 + GenRank 인용 도메인 {nc}개 대조</span>'
+        '</div>'
+        '<div id="audit-result" class="audit-result" hidden aria-live="polite"></div>'
+        '<noscript><p class="note">복붙 즉시 감별기는 자바스크립트가 필요합니다. 아래 감별 데스크의 정적 리포트는 그대로 볼 수 있습니다.</p></noscript>'
+        '</section>'
+    )
+
+
+# ------------------------------------------------------------------ 질문별 교차 오염 카드
+def render_cross_card_question(q):
+    cr = q.get("cross") or {}
+    cases = cr.get("cases") or []
+    if not cases:
+        body = '<p class="qcross-none">이 질문에서는 2곳 이상의 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우가 없었습니다.</p>'
+    else:
+        rows = []
+        for c in cases[:5]:
+            rows.append(
+                f'<li><span class="tag tag-{esc(c["bucket"])}">{esc(short(c["bucket"]))}</span>'
+                f'<span class="qcross-dom">{esc(c["domain"])}</span>'
+                f'<span class="qcross-ai">AI {c["n_models"]}곳 · {c["count"]}건 ({c["share"]}%)</span>'
+                f'<span class="qcross-models">{esc(" · ".join(c["models"]))}</span></li>')
+        body = '<ul class="qcross-list">' + "".join(rows) + '</ul>'
+    mono = ""
+    if cr.get("top_domain") and (cr.get("top_domain_share") or 0) >= 20:
+        mono = (f'<p class="qcross-mono">단일 출처 독점 — <strong>{esc(cr["top_domain"])}</strong> 한 곳이 이 질문 인용의 '
+                f'<strong>{cr["top_domain_share"]}%</strong>({cr["top_domain_count"]}건/{cr["total_citations"]}건)를 차지합니다.</p>')
+    return (
+        '<section class="qcross" aria-label="교차 오염 탐지">'
+        '<p class="qcross-title"><span class="qcross-badge">교차 오염 탐지</span> 서로 다른 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우 '
+        f'<strong>{cr.get("n_cases", 0)}건</strong></p>'
+        f'{mono}{body}'
+        '<p class="qcross-note">같은 질문에서 2곳 이상 AI의 인용 목록에 똑같은 상업·블로그(커뮤니티·상업·중개·자사) 도메인이 들어간 경우입니다. 공공·공식·언론 도메인은 제외합니다.</p>'
+        '</section>'
+    )
 
 
 # ------------------------------------------------------------------ 첫 화면
@@ -594,37 +802,45 @@ def build_home(S):
     scenarios_html = ('<div class="scenario-row" role="group" aria-label="바로 감별해 볼 상황"><span class="scenario-label">지금 바로</span>' + "".join(chips) + '</div>')
 
     wk_next = next_week_start(meta["week_start"])
+    audit_html = render_audit_html(S)
+    cross_section = render_cross_section(S)
+    timeline_section = render_timeline_section(S)
+    # 내 감별함 — 비어 있을 때 원클릭 샘플 담기 유도
+    sample_slug = default_q["slug"]
+    sample_text = default_q["text"]
+    sample_os = default_q["summary"]["official_share"]
+    sample_cs = default_q["summary"]["commercial_share"]
+    gamham_empty = (
+        '<li class="gamham-empty"><p>아직 담긴 질문이 없습니다. 대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>'
+        f'<button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="{esc(sample_slug)}">'
+        f'＋ “{esc(sample_text)}” 담아보기 · 공공·공식 {sample_os}% 대 상업·블로그 {sample_cs}%</button></li>')
 
     body = f'''
 <div class="wrap">
+  <div class="week-banner" id="week-banner" role="status" hidden></div>
   <section class="hero">
-    <div class="hero-main">
-      <p class="eyebrow">이번 주의 문제 · 측정 주 {esc(meta["week_start"])} 시작 · 병원 예약·보험 가입·학원 등록 직전에 여는 화면</p>
-      <h1 class="hero-title">병원 예약·보험 가입 직전, AI가 추천해 준 곳이 <span class="hl-bad">광고</span>인지 <span class="hl-good">공식 근거</span>인지 10초 만에 가려내는 소비자용 팩트체크 데스크</h1>
-      <p class="hero-sub">AI가 추천한 병원·변호사·학원·보험, 그 근거는 공식 자료일까 광고·블로그일까? GenRank.com이 AI 6곳에 실제로 던진 질문과 받은 답변을 바탕으로 인용 URL {ov["total_citations"]:,}건을 여섯 가지 출처 성격으로 분류했습니다. 질문을 고르면 판정과 함께 <strong>AI 추천 영수증</strong>, <strong>지금 할 행동</strong>(공식 기관 교차 확인·실시간 API v2 재조회·감별함 저장)까지 한 화면에서 끝납니다.</p>
-      {scenarios_html}
-      <p class="hero-meta">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · 분야 {ov["n_categories"]} · 질문 {ov["n_questions"]}개(전국 {ov["n_national"]}, 지역 {ov["n_regional"]}) · AI 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건 · <a href="about/index.html">방법론과 분류 기준</a></p>
-    </div>
-    <div class="hero-side">
-      <div class="hero-panel">
-        <div class="signal-line">{signal_badge(vov)}
-          <span class="signal-caption">AI 6곳 추천 근거의 <strong>{ov["commercial_share"]}%</strong>가 상업·블로그</span>
-        </div>
-        {stackbar(ov["buckets"], ov["total_citations"], "gauge-lg")}
-        {legend(ov["buckets"], ov["total_citations"], short=True)}
-        <p class="hero-foot">공공·공식기관 인용은 <strong>{ov["official_share"]}%</strong>({ov["buckets"]["public"]}건) · {ov["n_questions"]}개 질문 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건</p>
+    <div class="hero-grid">
+      <div class="hero-main">
+        <p class="eyebrow">AI 추천 감별기 · GenRank.com 실측 · 측정 주 {esc(meta["week_start"])}</p>
+        <h1 class="hero-title">AI가 추천한 병원·보험·학원, <span class="hl-bad">광고</span>인지 <span class="hl-good">공식 근거</span>인지 10초에 가려냅니다</h1>
+        <p class="hero-sub">ChatGPT·Gemini·네이버 AI가 준 추천 답변을 그대로 붙여 넣거나, GenRank.com이 AI 6곳에 던진 74개 질문을 골라 인용 출처를 감별하세요.</p>
+        {audit_html}
+        {scenarios_html}
+        <p class="hero-meta">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · AI 6곳 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건 — 공공·공식 {ov["official_share"]}% 대 상업·블로그 {ov["commercial_share"]}% · 질문 {ov["n_questions"]}개 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건 · <a href="about/index.html">방법론과 분류 기준</a></p>
       </div>
-      <aside class="gamham" id="gamham" aria-labelledby="gamham-title">
-        <div class="gamham-head">
-          <div><p class="kicker">내 감별함 · 관심 질문 저장</p><h2 id="gamham-title">일요일에 다시 열어볼 질문</h2></div>
-          <span class="gamham-count" id="gamham-count">0개</span>
-        </div>
-        <p class="gamham-next" id="gamham-next">다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong> — GenRank.com은 일요일마다 새 주 측정을 시작합니다. 질문을 저장해 두면 그날 새 수치와 나란히 비교해 보여 드리고, 일정에도 넣어 드립니다.</p>
-        <ul class="gamham-list" id="gamham-list"><li class="gamham-empty">아직 담긴 질문이 없습니다. 아래 감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 저장한 질문의 공공·상업 비율과 측정 주가 여기에 쌓입니다.</li></ul>
-        <div class="gamham-actions">
-          <a class="btn btn-ghost btn-sm" id="gamham-cal" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=GenRank+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%EC%9E%AC%ED%99%95%EC%9D%B8&amp;dates={esc(wk_next.replace("-", ""))}T000000Z/{esc(wk_next.replace("-", ""))}T003000Z&amp;details=%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC+GenRank.com+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%ED%99%95%EC%9D%B8" target="_blank" rel="noopener">일요일 재확인 일정 넣기</a>
-          <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-json">JSON 내보내기</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-txt">텍스트 복사</button>
+      <aside class="hero-side">
+        <div class="gamham" id="gamham" aria-labelledby="gamham-title">
+          <div class="gamham-head">
+            <div><p class="kicker">내 감별함 · 관심 질문 저장</p><h2 id="gamham-title">일요일에 다시 열어볼 질문</h2></div>
+            <span class="gamham-count" id="gamham-count">0개</span>
+          </div>
+          <p class="gamham-next" id="gamham-next">다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong> — 저장해 두면 그날 새 수치와 나란히 비교하고 일정에도 넣어 드립니다.</p>
+          <ul class="gamham-list" id="gamham-list">{gamham_empty}</ul>
+          <div class="gamham-actions">
+            <a class="btn btn-ghost btn-sm" id="gamham-cal" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=GenRank+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%EC%9E%AC%ED%99%95%EC%9D%B8&amp;dates={esc(wk_next.replace("-", ""))}T000000Z/{esc(wk_next.replace("-", ""))}T003000Z&amp;details=%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC+GenRank.com+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%ED%99%95%EC%9D%B8" target="_blank" rel="noopener">일요일 재확인 일정 넣기</a>
+            <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-json">JSON 내보내기</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-txt">텍스트 복사</button>
+          </div>
         </div>
       </aside>
     </div>
@@ -666,6 +882,9 @@ def build_home(S):
       <div id="live-result" class="live-result" hidden></div>
     </section>
   </section>
+
+  {cross_section}
+  {timeline_section}
 
   <section class="section" id="findings">
     <div class="section-head"><p class="eyebrow">이번 주 감별 요약</p><h2>실측 데이터에서 드러난 네 가지</h2></div>
@@ -781,16 +1000,16 @@ def build_category(S, key):
     else:
         matrix_html = ""
 
-    # 최근 순위 흐름 (최근 6주)
+    # 10주 순위 흐름 (GenRank /categories/{key}/history)
     hw = c.get("history_weeks") or []
     if c.get("history_top") and hw:
-        last = hw[-6:]
+        last = hw[-10:]
         hh = '<div class="table-card"><div class="table-scroll"><table class="data-table"><thead><tr><th>브랜드</th>' + "".join(f'<th class="r">{esc(w[0][5:])}</th>' for w in last) + '</tr></thead><tbody>'
         for e in c["history_top"][:6]:
-            ranks = e["ranks"][-6:]
+            ranks = e["ranks"][-10:]
             hh += f'<tr><td>{esc(e["name"])}</td>' + "".join(f'<td class="r">{rk if rk is not None else "—"}</td>' for rk in ranks) + '</tr>'
         hh += '</tbody></table></div></div>'
-        hist_html = f'<h3 class="sec-title"><span class="sec-en">RANK HISTORY · 6 WEEKS</span>최근 6주 순위 흐름</h3><p class="note">각 주 일요일(KST) 시작 에디션의 카테고리 순위입니다. 방법론 대 버전이 바뀐 주(12-06 v7.0)에는 비교에 유의하세요.</p>{hh}'
+        hist_html = f'<h3 class="sec-title"><span class="sec-en">RANK HISTORY · 10 WEEKS</span>최근 10주 순위 흐름</h3><p class="note">각 주 일요일(KST) 시작 에디션의 카테고리 순위입니다. 방법론 대 버전이 바뀐 주(12-06 v7.0)에는 비교에 유의하세요.</p>{hh}'
     else:
         hist_html = ""
 
@@ -1022,6 +1241,9 @@ def build_regions_index(S):
 # ------------------------------------------------------------------ 방법론 페이지
 def build_about(S):
     meta = S["meta"]; ov = S["overall"]; root = "../"
+    audit_bucket_n = S["meta"].get("domain_bucket_count", 0)
+    audit_cited_n = len(S.get("cited_domains") or {})
+    x3 = S["cross"]; tl3 = S["timeline"]
     try:
         dt = datetime.datetime.fromisoformat(meta["collected_at"].replace("Z", "+00:00"))
         collected_kst = (dt.astimezone(datetime.timezone(datetime.timedelta(hours=9)))).strftime("%Y-%m-%d %H:%M KST")
@@ -1112,6 +1334,16 @@ def build_about(S):
     <li><strong>데이터 파일 구조</strong> — 배포본 <code>assets/site-data.json</code>은 질문 요약·분류·지역 목록만 담은 경량 인덱스이고, 응답 원문은 <code>assets/q/{{slug}}.json</code>으로 질문별로 나눠 필요할 때 불러옵니다. 인용 도메인 6분류 사전은 <code>assets/domain_buckets.json</code>입니다.</li>
   </ul>
   </div>
+
+  <h3 class="sec-title"><span class="sec-en">09 · NEW IN V3</span>3차 고도화 — 복붙 즉시 감별기 · 교차 오염 탐지기 · {tl3["n_weeks"]}주 시계열 교차 검증 · 자동 갱신</h3>
+  <div class="panel">
+  <ul class="col-list">
+    <li><strong>AI 추천 복붙 즉시 감별기</strong> — 첫 화면에 ChatGPT·Gemini·네이버 AI가 준 추천 답변을 그대로 붙여 넣으면, 브라우저가 본문의 인용 URL·링크 제목·도메인을 추출해 6분류 사전({audit_bucket_n}개 도메인)으로 분류하고, GenRank.com 인용 도메인 {audit_cited_n}개 색인과 대조해 신호등 판정·행동 제안을 띄웁니다. 붙여넣은 내용은 서버로 보내지 않고 브라우저 안에서만 분석합니다.</li>
+    <li><strong>교차 오염(단일 출처 동시 점령) 탐지기</strong> — AI 6곳의 인용 URL {ov["total_citations"]:,}건을 도메인별로 역추적해, 같은 질문에서 2곳 이상 AI가 똑같은 상업·블로그 도메인을 동시에 인용한 (질문, 도메인) 쌍 {x3["n_cases"]}건·영향 질문 {x3["n_questions_affected"]}/{x3["n_questions"]}개({x3["affected_share"]}%)와 단일 도메인 독점률(질문의 {x3["monopoly"]["threshold"]}% 이상, {x3["monopoly"]["questions"]}개 질문)을 계산합니다. 질문별 리포트에도 교차 오염 카드가 붙습니다.</li>
+    <li><strong>{tl3["n_weeks"]}주 시계열 × 공공 데이터 교차 검증</strong> — GenRank API v2 <code>/categories/{{key}}/history</code>의 주별 순위({tl3["from_week"]} ~ {tl3["to_week"]})를 복원해 최신 1위 브랜드의 순위 흐름을 그리고, AI 1순위 추천 {tl3["top1"]["total"]}건을 카테고리 순위 상위 20위와 대조했습니다(일치 {tl3["top1"]["matched"]}건). 공공·공식 인용 0건인데 AI들이 한목소리로 추천한 사례도 순위·순위 변동과 함께 보여 줍니다.</li>
+    <li><strong>새 측정 주 자동 갱신</strong> — 저장소 <code>.github/workflows/weekly-genrank-refresh.yml</code>이 매주 일요일 01:00 KST(<code>cron: '0 16 * * 6'</code>)에 <code>collect_snapshot.py → classify_sources.py → analyze.py → build_site.py</code>를 실행해 <code>gh-pages</code>를 자동 배포합니다. 화면에서도 현재 날짜(KST)가 <code>meta.week_start</code> + 7일을 넘기면 상단 배너로 알리고, 원클릭으로 GenRank API v2 최신 응답을 다시 불러옵니다.</li>
+  </ul>
+  </div>
 </div>
 '''
     title = "방법론과 분류 기준 — AI 추천 감별기"
@@ -1142,10 +1374,13 @@ def build_static(S):
             '<h1 style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px">찾는 페이지가 없습니다</h1>'
             '<p><a href="index.html" style="color:#1B64DA;font-weight:600;text-decoration:none">첫 화면으로 돌아가기</a></p></div>')
     write("404.html", '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>찾는 페이지가 없습니다 | AI 추천 감별기</title><meta name="robots" content="noindex"></head><body style="margin:0;background:#F4F6F8;min-height:100vh">' + body + '</body></html>')
-    # OG 이미지
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
-    import make_og
-    make_og.generate_all(S, SITE)
+    # OG 이미지 (Pillow·Pretendard OTF가 없는 CI 환경에서는 건너뛴다 — 배포 스크립트가 이전 og/를 이어 받음)
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import make_og
+        make_og.generate_all(S, SITE)
+    except Exception as e:
+        print("og images skipped:", type(e).__name__, str(e)[:140])
     return len(paths)
 
 
@@ -1183,13 +1418,27 @@ def build_static_assets_first(S):
     os.makedirs(os.path.join(SITE, "assets", "q"), exist_ok=True)
     shutil.copyfile(os.path.join(WEB, "style.css"), os.path.join(SITE, "assets", "style.css"))
     shutil.copyfile(os.path.join(WEB, "app.js"), os.path.join(SITE, "assets", "app.js"))
-    # 도메인 6분류 사전(브라우저 실시간 재조회의 재분류용, 906개 도메인 ≈ 23KB)
+    # 도메인 6분류 사전: classification.json이 있으면 항상 최신으로 다시 만든다(새 주의 새 도메인 반영)
     db = os.path.join(ROOT, "data", "domain_buckets.json")
-    if not os.path.exists(db):
-        cls = json.load(open(os.path.join(ROOT, "data", "classification.json"), encoding="utf-8"))["domains"]
-        with open(db, "w", encoding="utf-8") as f:
-            json.dump({d: v["bucket"] for d, v in cls.items()}, f, ensure_ascii=False, separators=(",", ":"))
+    cls_path = os.path.join(ROOT, "data", "classification.json")
+    if os.path.exists(cls_path):
+        try:
+            cls = json.load(open(cls_path, encoding="utf-8"))["domains"]
+            with open(db, "w", encoding="utf-8") as f:
+                json.dump({d: v["bucket"] for d, v in cls.items()}, f, ensure_ascii=False, separators=(",", ":"))
+        except Exception as e:
+            print("domain_buckets rebuild skipped:", e)
     shutil.copyfile(db, os.path.join(SITE, "assets", "domain_buckets.json"))
+    try:
+        S["meta"]["domain_bucket_count"] = len(json.load(open(db, encoding="utf-8")))
+    except Exception:
+        S["meta"]["domain_bucket_count"] = 0
+    # 브라우저 ‘복붙 즉시 감별기’가 붙여넣은 도메인을 GenRank 스냅샷과 대조할 때 쓰는 색인
+    # [버킷, 질문 수, AI 수, 인용 건수] 형태의 짧은 배열로 저장한다
+    cd_src = S.get("cited_domains") or {}
+    cd_out = {d: [v["bucket"], v["questions"], v["models"], v["citations"]] for d, v in cd_src.items()}
+    with open(os.path.join(SITE, "assets", "cited_domains.json"), "w", encoding="utf-8") as f:
+        json.dump(cd_out, f, ensure_ascii=False, separators=(",", ":"))
 
     # 브라우저(app.js)가 쓰는 메타: 분야별 공식 기관 링크·다음 측정 주
     S["meta"]["verify_links"] = {k: verify_links(k) for k in S["categories"]}

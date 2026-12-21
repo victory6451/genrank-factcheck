@@ -10,7 +10,7 @@
   "use strict";
 
   var API_BASE = "https://www.genrank.com/api/v2";
-  var DATA_VER = "20261222b";
+  var DATA_VER = "20261222c";
   var STORE_GAMHAM = "genrank_gamham_v1";
   var SESSION_KEY = "genrank_api_key";
   var LIVE_TIMEOUT_MS = 12000;
@@ -381,6 +381,7 @@
 
     h += actionBarHTML(q, false);
     h += receiptHTML(q, meta);
+    h += crossCardHTML(q);
 
     h += '<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>' +
       '<p class="note">가중치 순입니다. 인용 출처 배지(공공·공식 / 언론·전문지 / 커뮤니티·블로그 / 상업·중개 / 자사 홈페이지 / 기타)는 감별기의 규칙 기반 분류이며, 링크는 GenRank.com 응답에 기록된 실제 인용 URL입니다.</p>' +
@@ -499,7 +500,11 @@
     if (countEl) countEl.textContent = list.length + "개";
     updateCalendarLink(list);
     if (!list.length) {
-      listEl.innerHTML = '<li class="gamham-empty">아직 담긴 질문이 없습니다. 아래 감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 저장한 질문의 공공·상업 비율과 측정 주가 여기에 쌓입니다.</li>';
+      var sSlug = (DATA.questions && DATA.questions["health-dental-best-wisdom-tooth"]) ? "health-dental-best-wisdom-tooth" : Object.keys(DATA.questions || {})[0];
+      var sq = (DATA.questions && sSlug) ? DATA.questions[sSlug] : null;
+      listEl.innerHTML = sq ? ('<li class="gamham-empty"><p>아직 담긴 질문이 없습니다. 대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>' +
+        '<button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="' + esc(sSlug) + '">＋ “' + esc(sq.text) + '” 담아보기 · 공공·공식 ' + pct(sq.summary.official_share) + ' 대 상업·블로그 ' + pct(sq.summary.commercial_share) + '</button></li>')
+        : '<li class="gamham-empty">아직 담긴 질문이 없습니다. 감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 여기에 쌓입니다.</li>';
       return;
     }
     listEl.innerHTML = list.map(function (it) {
@@ -769,7 +774,7 @@
     var catKey = (qq.categories && qq.categories[0]) || base.category_key;
     var scope = base.scope || "national";
     return Object.assign({}, base, {
-      slug: slug, text: qq.text || base.text, category_key: catKey, scope: scope,
+      slug: slug, text: qq.text || base.text, category_key: catKey, scope: scope, cross: computeCross(responses),
       week_start: payload.week_start || base.week_start,
       methodology_version: payload.methodology_version || base.methodology_version,
       genrank_url: base.genrank_url, summary: summary, responses: responses
@@ -943,6 +948,280 @@
     });
   }
 
+  // ------------------------------------------------------------------ 교차 오염 탐지 (질문별 · 실시간 응답 공용)
+  function computeCross(responses) {
+    var domCount = {}, domModels = {}, domBucket = {}, total = 0;
+    (responses || []).forEach(function (r) {
+      if (r.status !== "ok") return;
+      (r.citations || []).forEach(function (c) {
+        var d = c.domain;
+        domCount[d] = (domCount[d] || 0) + 1;
+        if (!domBucket[d]) domBucket[d] = c.bucket;
+        if (!domModels[d]) domModels[d] = {};
+        domModels[d][r.id] = r.ko;
+        total += 1;
+      });
+    });
+    var cases = [], good = [];
+    Object.keys(domCount).forEach(function (d) {
+      var ms = Object.keys(domModels[d] || {});
+      if (ms.length < 2) return;
+      var item = { domain: d, bucket: domBucket[d], n_models: ms.length, models: ms.map(function (k) { return domModels[d][k]; }).sort(), count: domCount[d], share: pctOf(domCount[d], total) };
+      if (item.bucket === "community" || item.bucket === "platform" || item.bucket === "own") cases.push(item); else good.push(item);
+    });
+    cases.sort(function (a, b) { return (b.n_models - a.n_models) || (b.share - a.share) || (b.count - a.count); });
+    var topDom = null, topCnt = 0;
+    Object.keys(domCount).forEach(function (d) { if (domCount[d] > topCnt) { topCnt = domCount[d]; topDom = d; } });
+    return {
+      cases: cases, n_cases: cases.length, shared_good: good.slice(0, 4), n_shared_good: good.length,
+      top_domain: topDom, top_domain_bucket: topDom ? domBucket[topDom] : null, top_domain_count: topCnt,
+      top_domain_share: pctOf(topCnt, total),
+      top_domain_models: topDom ? Object.keys(domModels[topDom]).map(function (k) { return domModels[topDom][k]; }).sort() : [],
+      total_citations: total
+    };
+  }
+  function crossCardHTML(q) {
+    var cr = q.cross || { cases: [], n_cases: 0 };
+    var cases = cr.cases || [];
+    var body;
+    if (!cases.length) {
+      body = '<p class="qcross-none">이 질문에서는 2곳 이상의 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우가 없었습니다.</p>';
+    } else {
+      body = '<ul class="qcross-list">' + cases.slice(0, 5).map(function (c) {
+        return '<li><span class="tag tag-' + esc(c.bucket) + '">' + esc(shortLabel(c.bucket)) + '</span>' +
+          '<span class="qcross-dom">' + esc(c.domain) + '</span>' +
+          '<span class="qcross-ai">AI ' + c.n_models + '곳 · ' + c.count + '건 (' + c.share + '%)</span>' +
+          '<span class="qcross-models">' + esc((c.models || []).join(" · ")) + '</span></li>';
+      }).join("") + '</ul>';
+    }
+    var mono = "";
+    if (cr.top_domain && (cr.top_domain_share || 0) >= 20) {
+      mono = '<p class="qcross-mono">단일 출처 독점 — <strong>' + esc(cr.top_domain) + '</strong> 한 곳이 이 질문 인용의 <strong>' + cr.top_domain_share + '%</strong>(' + cr.top_domain_count + '건/' + cr.total_citations + '건)를 차지합니다.</p>';
+    }
+    return '<section class="qcross" aria-label="교차 오염 탐지"><p class="qcross-title"><span class="qcross-badge">교차 오염 탐지</span> 서로 다른 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우 <strong>' + (cr.n_cases || 0) + '건</strong></p>' + mono + body +
+      '<p class="qcross-note">같은 질문에서 2곳 이상 AI의 인용 목록에 똑같은 상업·블로그(커뮤니티·상업·중개·자사) 도메인이 들어간 경우입니다. 공공·공식·언론 도메인은 제외합니다.</p></section>';
+  }
+
+  // ------------------------------------------------------------------ 새 측정 주 자동 알림 배너 (7일 경과 비교)
+  function kstToday() {
+    var d = new Date();
+    var utc = d.getTime() + d.getTimezoneOffset() * 60000;
+    var k = new Date(utc + 9 * 3600000);
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return k.getFullYear() + "-" + p(k.getMonth() + 1) + "-" + p(k.getDate());
+  }
+  function checkWeekBanner() {
+    var el = byId("week-banner");
+    if (!el || !DATA || !DATA.meta) return;
+    var next = DATA.meta.next_week_start || "";
+    if (!next) return;
+    var today = kstToday();
+    if (today < next) { el.hidden = true; el.innerHTML = ""; return; }
+    var days = Math.round((Date.parse(today) - Date.parse(next)) / 86400000);
+    el.hidden = false;
+    el.innerHTML = '<div><strong>새 측정 주(' + esc(next) + ')가 시작되었습니다' + (days > 0 ? ' · ' + days + '일 지남' : '') + '.</strong> ' +
+      '이 화면의 스냅샷은 ' + esc(DATA.meta.week_start) + ' 측정 주 기준입니다. GenRank API v2에서 최신 응답을 다시 불러와 감별하세요. ' +
+      '<span class="wb-sub">스냅샷은 매주 일요일 01:00 KST 자동 갱신 작업으로도 새로 받아집니다.</span></div>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="week-refresh">최신 응답 다시 불러오기</button>';
+    var btn = byId("week-refresh");
+    if (btn) btn.addEventListener("click", function () { runLive("question"); });
+  }
+
+  // ------------------------------------------------------------------ AI 추천 복붙 즉시 감별기 (Paste & Audit)
+  var CITED = null;
+  var AUDIT_CATS = [
+    ["services-health-dental", /(치과|임플란트|사랑니|교정|충치|신경치료|틀니|라미네이트)/],
+    ["services-health-dermatology", /(피부과|여드름|흉터|보톡스|필러|피부 시술|레이저 시술)/],
+    ["services-health-orthopedics", /(정형외과|족저근막|발목|어깨|무릎|허리|디스크|인대)/],
+    ["services-health-oriental", /(한의원|한방|추나|한약)/],
+    ["services-legal-realestate", /(재건축|재개발|임대차|명도소송|보증금 분쟁)/],
+    ["services-legal-personal-injury", /(교통사고|손해배상|변호사|법무법인|법률사무소|로펌)/],
+    ["services-professional-labor", /(노무사|노무법인|산재|부당해고|임금체불|노동청)/],
+    ["services-financial-insurance", /(보험|암보험|실손|어린이보험|종신|자동차보험)/],
+    ["services-financial-loans", /(대출|금리|전세자금|주택담보|신용대출)/],
+    ["services-education-math", /(수학학원|수학 과외|수능 수학|초등 수학|사고력 수학)/],
+    ["services-education-english", /(영어학원|어학원|토익|회화|영어 과외|토플)/],
+    ["services-realestate-agents", /(부동산|공인중개사|매물|전세|월세|원룸)/]
+  ];
+  var AUDIT_EXAMPLES = {
+    dental: "사랑니 발치 잘하는 치과를 고를 때는 구강외과 전문의가 있는지, 3D CT·파노라마 장비를 갖췄는지부터 확인하세요. 아래는 후기가 많은 곳들입니다.\n\n1. 강남사랑니치과의원 — 사랑니 발치 전문, 수면진료 가능 ([m.place.naver.com](https://m.place.naver.com/hospital/1234567))\n2. 유디치과 — 네트워크 치과, 비급여 가격표 공개 ([udc-bg.kr](https://udc-bg.kr/about/brand))\n3. 연세바른치과 — 사랑니 발치 후기 다수 ([blog.naver.com](https://blog.naver.com/dental_blog/22451234567))\n4. 튼튼사랑니치과 — 1인 진료, 사랑니만 집중 ([m.place.naver.com](https://m.place.naver.com/hospital/7654321))\n5. 모바일 비교앱 모두닥에서 주변 치과 비교 ([modoodoc.com](https://www.modoodoc.com/dental))\n\n비급여 진료비는 건강보험심사평가원 ‘비급여 진료비 정보’에서 비교해 보세요. ([hira.or.kr](https://www.hira.or.kr/npay/index.do))",
+    insurance: "40대라면 암보험·실손보험·어린이보험을 먼저 점검해 보세요. 아래 보험사와 비교 플랫폼을 참고하시면 좋습니다.\n\n1. 현대해상 — 암보험·실손보험 상품 안내 ([kbinsure.co.kr](https://kbinsure.co.kr/product?utm_source=chatgpt))\n2. 삼성화재 — 어린이보험·건강보험 비교 ([blog.naver.com](https://blog.naver.com/insurance_tip/22345678901))\n3. 보험 비교 앱 — 여러 보험사 보험료 한눈에 ([banksalad.com](https://banksalad.com/insurance))\n4. 캐시독 — 보험 리모델링 상담 ([cashdoc.me](https://cashdoc.me/insurance))\n5. 30대 암보험 추천 순위 정리글 ([blog.naver.com](https://blog.naver.com/insure_review/22450123456))"
+  };
+  var AUDIT_BRAND_RE = /([가-힣A-Za-z][가-힣A-Za-z0-9·&\-]{1,14})(?:치과의원|치과병원|치과|피부과의원|피부과|정형외과의원|정형외과|한의원|한방병원|이비인후과|내과의원|의원|병원|클리닉|법무법인|법률사무소|노무법인|세무법인|학원|어학원|교습소|보험사|생명보험|손해보험|화재해상보험|화재|생명|해상|은행|증권|카드|공인중개사사무소|공인중개사|부동산|약국)/g;
+
+  function loadCitedDomains() {
+    if (CITED) return Promise.resolve(CITED);
+    return fetch(ROOT + "assets/cited_domains.json?v=" + DATA_VER).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { CITED = j || {}; return CITED; }).catch(function () { CITED = {}; return CITED; });
+  }
+  function urlKey(u) {
+    return String(u || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\s\/#?]+$/, "");
+  }
+  function hostOfUrl(u) {
+    var m = String(u || "").match(/^https?:\/\/([^\/?#:]+)/i);
+    return m ? m[1].toLowerCase().replace(/^www\./, "").replace(/\.$/, "") : "";
+  }
+  function extractAuditLinks(text) {
+    var out = [], seen = {};
+    function add(url, label) {
+      url = String(url || "").trim().replace(/[.,;:!?)\]]+$/, "");
+      if (!/^https?:\/\//i.test(url)) return;
+      var host = hostOfUrl(url);
+      if (!host) return;
+      var k = urlKey(url);
+      if (seen[k]) { if (label && !seen[k].label) seen[k].label = label; return; }
+      seen[k] = { url: url, domain: host, label: label || "" };
+      out.push(seen[k]);
+    }
+    var m;
+    var mdRe = /\[([^\]\n]{0,180})\]\(\s*(https?:\/\/[^\s)]+)\s*\)/g;
+    var md = [];
+    while ((m = mdRe.exec(text))) { add(m[2], m[1].trim()); md.push(m[0]); }
+    // 마크다운 링크는 이미 셌으니 본문에서 지우고, 맨 URL·도메인만 남은 텍스트에서 다시 찾는다
+    var rest = text;
+    md.forEach(function (x) { rest = rest.replace(x, " "); });
+    var bare = /https?:\/\/[^\s<>"'`)\]]+/g;
+    while ((m = bare.exec(rest))) add(m[0], "");
+    var domRe = /\b((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:co\.kr|or\.kr|go\.kr|ac\.kr|re\.kr|com|net|org|io|me|kr|ai|app|dev|info|biz|shop|store|law|care|clinic|health|life|insure|bank))(?:\/[^\s<>"')\]]*)?/gi;
+    while ((m = domRe.exec(rest))) add("https://" + m[0].replace(/^www\./i, ""), "");
+    return out;
+  }
+  function auditBrands(text) {
+    var found = {}, order = [], m;
+    AUDIT_BRAND_RE.lastIndex = 0;
+    while ((m = AUDIT_BRAND_RE.exec(text))) {
+      var name = m[0].replace(/\s+/g, " ").trim();
+      if (name.length < 2) continue;
+      if (/^(?:치과|피부과|정형외과|한의원|의원|병원|학원|어학원|보험사|은행|부동산|약국|클리닉)$/.test(name)) continue;
+      if (!found[name]) { found[name] = 1; order.push(name); }
+    }
+    return order.slice(0, 8);
+  }
+  function guessAuditContext(text) {
+    var catKey = null, i;
+    for (i = 0; i < AUDIT_CATS.length; i++) {
+      if (AUDIT_CATS[i][1].test(text)) { catKey = AUDIT_CATS[i][0]; break; }
+    }
+    var qSlug = null, best = 0;
+    var qs = (DATA && DATA.questions) || {};
+    Object.keys(qs).forEach(function (slug) {
+      var q = qs[slug];
+      var toks = String(q.text || "").replace(/[?!.,“”"'()·]/g, " ").split(/\s+/).filter(function (t) { return t.length >= 2; });
+      var score = 0;
+      toks.forEach(function (t) { if (text.indexOf(t) >= 0) score += 1; });
+      if (score > best) { best = score; qSlug = slug; }
+    });
+    if (best < 2) qSlug = null;
+    if (!catKey && qSlug && qs[qSlug]) catKey = qs[qSlug].category_key;
+    return { catKey: catKey, qSlug: qSlug };
+  }
+  function runAudit(text) {
+    var input = byId("audit-input"), box = byId("audit-result");
+    if (!input || !box) return;
+    text = (text != null ? text : input.value) || "";
+    if (!text.trim()) {
+      box.hidden = false;
+      box.innerHTML = '<p class="audit-empty">감별할 답변을 먼저 붙여 넣어 주세요. 아래 예시 버튼으로도 바로 체험해 볼 수 있습니다.</p>';
+      return;
+    }
+    Promise.all([loadDomainBuckets(), loadCitedDomains()]).then(function () {
+      var links = extractAuditLinks(text);
+      var buckets = { public: 0, media: 0, community: 0, platform: 0, own: 0, other: 0 };
+      var domCount = {}, domBucket = {};
+      links.forEach(function (l) {
+        var b = classifyDomain(l.domain, l.label || "");
+        l.bucket = b;
+        buckets[b] = (buckets[b] || 0) + 1;
+        domCount[l.domain] = (domCount[l.domain] || 0) + 1;
+        domBucket[l.domain] = b;
+      });
+      var total = links.length;
+      var official = total ? Math.round(buckets.public / total * 1000) / 10 : 0;
+      var commercial = total ? Math.round((buckets.community + buckets.platform + buckets.own) / total * 1000) / 10 : 0;
+      var v = total ? verdict(official) : { key: "none", label: "인용 링크 없음", chip: "" };
+      var domains = Object.keys(domCount).map(function (d) { return { domain: d, bucket: domBucket[d], count: domCount[d] }; })
+        .sort(function (a, b) { return (b.count - a.count) || a.domain.localeCompare(b.domain); });
+      var cited = [];
+      domains.forEach(function (d) {
+        var hit = CITED && (CITED[d.domain] || CITED["www." + d.domain]);
+        if (hit) cited.push({ domain: d.domain, questions: hit[1], models: hit[2], citations: hit[3] });
+      });
+      cited.sort(function (a, b) { return (b.models - a.models) || (b.questions - a.questions); });
+      auditRender({ total: total, buckets: buckets, official: official, commercial: commercial, verdict: v, domains: domains, cited: cited, ctx: guessAuditContext(text), text: text });
+    });
+  }
+  function auditRender(res) {
+    var box = byId("audit-result");
+    if (!box || !DATA) return;
+    var v = res.verdict, h = "";
+    var badge = res.total ? signalBadge(v)
+      : '<span class="signal-badge signal-warn"><i class="signal-dot" aria-hidden="true"></i>' + esc(v.label) + '</span>';
+    h += '<div class="audit-result-head">' + badge;
+    if (res.total) {
+      h += '<p class="audit-headline">붙여넣은 답변의 인용 ' + res.total + '건 — 공공·공식 <span class="num official">' + pct(res.official) + '</span> 대 상업·블로그 <span class="num commercial">' + pct(res.commercial) + '</span></p>';
+    } else {
+      h += '<p class="audit-headline">붙여넣은 답변에서 인용 링크(URL)를 찾지 못했습니다</p>';
+    }
+    h += '</div>';
+    if (res.total) {
+      h += gauge(res.buckets, res.total, "gauge-lg");
+      h += '<ul class="audit-legend">' + BUCKET_ORDER.filter(function (b) { return res.buckets[b]; }).map(function (b) {
+        return '<li class="audit-chip"><span class="dot seg-' + b + '"></span>' + esc(fullLabel(b)) + ' <strong>' + res.buckets[b] + '건 · ' + pctOf(res.buckets[b], res.total) + '%</strong></li>';
+      }).join("") + '</ul>';
+      h += '<p class="audit-section-label">인용 도메인 (많이 나온 순)</p><ul class="audit-domains">' + res.domains.slice(0, 8).map(function (d) {
+        return '<li><span class="tag tag-' + esc(d.bucket) + '">' + esc(shortLabel(d.bucket)) + '</span><span class="adom">' + esc(d.domain) + '</span><span>' + d.count + '건</span></li>';
+      }).join("") + '</ul>';
+    }
+    var brands = auditBrands(res.text);
+    if (brands.length) h += '<p class="audit-section-label">답변에 나온 기관·업체명</p><p class="audit-note">' + brands.map(esc).join(" · ") + '</p>';
+    if (res.cited.length) {
+      h += '<p class="audit-section-label">GenRank.com AI 6곳 답변과 대조</p><p class="audit-note">붙여넣은 도메인 중 <strong>' + res.cited.length + '개</strong>가 GenRank.com 실측 인용에도 등장한 도메인입니다: ' +
+        res.cited.slice(0, 5).map(function (c) { return '<strong>' + esc(c.domain) + '</strong> (' + c.questions + '개 질문 · AI ' + c.models + '곳 · ' + c.citations + '건)'; }).join(", ") + '</p>';
+    }
+    var advice;
+    if (!res.total) advice = "인용 링크가 0건입니다. 출처 없는 추천은 검증할 수 없으니, 추천받은 기관·업체 이름을 공식 기관 사이트에서 직접 검색해 확인하세요.";
+    else if (v.key === "good") advice = "공공·공식기관 인용이 " + pct(res.official) + "로 비교적 탄탄합니다. 그래도 진료비·자격·조건은 공식 기관 페이지에서 한 번 더 확인하세요.";
+    else if (v.key === "warn") advice = "공공·공식 인용은 " + pct(res.official) + "뿐이고 상업·블로그가 " + pct(res.commercial) + "입니다. 아래 공식 기관 페이지에서 기관·가격 정보를 교차 확인한 뒤 결정하세요.";
+    else advice = "공공·공식 인용이 " + pct(res.official) + "로, 답변이 블로그·업체·중개 사이트에 크게 기대고 있습니다. 추천받은 곳은 공식 기관에서 직접 확인하고, 광고성 글과 구분해 읽으세요.";
+    if (/(협찬|체험단|파트너스|어필리에이트|제휴\s*커미션|쿠팡파트너스)/.test(res.text)) advice += " 본문에 협찬·제휴를 알리는 문구가 보입니다 — 광고 표기를 확인하세요.";
+    h += '<p class="audit-note"><strong>행동 제안</strong> — ' + advice + '</p>';
+    var acts = [];
+    var vl = (DATA.meta.verify_links && res.ctx.catKey && DATA.meta.verify_links[res.ctx.catKey]) || null;
+    if (vl && vl.length) {
+      vl.slice(0, 2).forEach(function (l) {
+        acts.push('<a class="btn btn-ghost" href="' + esc(safeUrl(l.url)) + '" target="_blank" rel="noopener">' + esc(l.label) + ' <span aria-hidden="true">↗</span></a>');
+      });
+    }
+    if (res.ctx.qSlug && DATA.questions[res.ctx.qSlug]) {
+      var q = DATA.questions[res.ctx.qSlug];
+      acts.push('<a class="btn btn-primary" href="q/' + esc(q.slug) + '/index.html">GenRank 실측 감별: “' + esc(q.text) + '” (공공·공식 ' + q.summary.official_share + '%)</a>');
+      h += '<p class="audit-note"><strong>GenRank 실측과 비교</strong> — 같은 질문을 AI 6곳에 물은 실측은 공공·공식 ' + pct(q.summary.official_share) + ' 대 상업·블로그 ' + pct(q.summary.commercial_share) + ', 측정 주 ' + esc(q.week_start) + '입니다(인용 ' + q.summary.total_citations + '건).</p>';
+    } else if (res.ctx.catKey && DATA.categories[res.ctx.catKey]) {
+      var cname = DATA.categories[res.ctx.catKey].name;
+      acts.push('<a class="btn btn-primary" href="c/' + esc(res.ctx.catKey) + '/index.html">「' + esc(cname) + '」 GenRank 실측 리포트 보기</a>');
+    }
+    if (acts.length) h += '<div class="audit-actions">' + acts.join("") + '</div>';
+    box.innerHTML = h;
+    box.hidden = false;
+  }
+  function initAudit() {
+    var input = byId("audit-input"), run = byId("audit-run");
+    if (!input || !run) return;
+    run.addEventListener("click", function () { runAudit(); });
+    input.addEventListener("keydown", function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); runAudit(); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-audit-example]"), function (btn) {
+      btn.addEventListener("click", function () {
+        var t = AUDIT_EXAMPLES[btn.getAttribute("data-audit-example")] || "";
+        input.value = t;
+        runAudit(t);
+        var box = byId("audit-result");
+        if (box && box.scrollIntoView) { try { box.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }
+      });
+    });
+  }
+
   // ------------------------------------------------------------------ 이벤트 바인딩
   function bindActionBar() {
     document.addEventListener("click", function (ev) {
@@ -967,6 +1246,8 @@
         refreshGamham();
         toast("감별함에서 뺐습니다.");
       } else if (kind === "refresh") {
+        saveToGamham(slug);
+      } else if (kind === "sample-add") {
         saveToGamham(slug);
       }
     });
@@ -1043,6 +1324,9 @@
 
       // 감별함 렌더
       refreshGamham();
+      // 복붙 즉시 감별기 · 새 측정 주 배너
+      initAudit();
+      checkWeekBanner();
 
       // 첫 렌더는 해시 상태가 기본값과 다를 때만 (같으면 서버가 그린 정적 HTML을 그대로 둔다)
       var isDefault = (state.cat === "services-health-dental" && state.region === "national" && state.q === "health-dental-best-wisdom-tooth");

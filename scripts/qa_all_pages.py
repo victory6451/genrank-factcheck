@@ -43,6 +43,8 @@ with sync_playwright() as p:
                 actionBar: q('.action-bar'), receipt: q('.receipt'), verifyLink: q('.verify-link'),
                 verifyPanel: q('.verify-panel'), livePanel: q('#live-panel'), gamham: q('#gamham'),
                 scenario: q('.scenario-chip'), genrankLinks: q('a[href^="https://www.genrank.com"]'),
+                auditInput: q('#audit-input'), auditRun: q('#audit-run'), cross: q('#cross'), timeline: q('#timeline'),
+                weekBanner: q('#week-banner'), qcross: q('.qcross'),
                 attribution: document.body.innerText.includes('출처: GenRank.com'),
                 apiRouteLink: q('a[href="services-health-dental/index.html"]') >= 0,
                 hrefs: Array.from(document.querySelectorAll('a[href]')).map(a => a.getAttribute('href'))
@@ -58,13 +60,14 @@ with sync_playwright() as p:
         if not info["genrankLinks"]:
             problems.append("no-genrank-link")
         if path == "index.html":
-            for k, need in [("actionBar", 1), ("receipt", 1), ("verifyLink", 1), ("livePanel", 1), ("gamham", 1)]:
+            for k, need in [("actionBar", 1), ("receipt", 1), ("verifyLink", 1), ("livePanel", 1), ("gamham", 1),
+                            ("auditInput", 1), ("auditRun", 1), ("cross", 1), ("timeline", 1), ("weekBanner", 1)]:
                 if info[k] < need:
                     problems.append("missing " + k)
             if info["scenario"] < 4:
                 problems.append("scenario<4")
         elif path.startswith("q/"):
-            for k in ("actionBar", "receipt", "verifyLink"):
+            for k in ("actionBar", "receipt", "verifyLink", "qcross"):
                 if info[k] < 1:
                     problems.append("missing " + k)
         elif path.startswith("c/"):
@@ -99,6 +102,21 @@ with sync_playwright() as p:
         sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         if sw > cw + 1:
             bad.append(("mobile-overflow", path, sw, cw))
+    mp.goto(BASE + "/index.html", wait_until="networkidle")
+    mp.locator("[data-audit-example=dental]").click()
+    mp.wait_for_timeout(700)
+    if mp.locator("#audit-result").get_attribute("hidden") is not None:
+        bad.append(("audit-result-hidden",))
+    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    if sw > cw + 1:
+        bad.append(("mobile-overflow-after-audit", sw, cw))
+    mp.locator("[data-audit-example=insurance]").click()
+    mp.wait_for_timeout(700)
+    if mp.locator("#audit-result .audit-headline").count() < 1:
+        bad.append(("audit-insurance-empty",))
+    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    if sw > cw + 1:
+        bad.append(("mobile-overflow-after-audit2", sw, cw))
     mp.goto(BASE + "/q/services-health-dental--cheonan/index.html", wait_until="load")
     mp.screenshot(path="scratch/qa_mobile_question.png")
     mp.goto(BASE + "/index.html", wait_until="load")

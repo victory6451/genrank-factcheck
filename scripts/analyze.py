@@ -11,6 +11,7 @@
 """
 import json
 import os
+import re
 from collections import Counter, defaultdict
 from itertools import combinations
 
@@ -18,6 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_URL = os.environ.get("SITE_URL", "https://victory6451.github.io/genrank-factcheck").rstrip("/")
 
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
+# ‘상업·블로그’ 버킷 — 교차 오염(단일 출처 동시 점령) 탐지 대상
+COMMERCIAL_BUCKETS = ("community", "platform", "own")
 BUCKET_LABELS = {
     "public": "공공·공식기관",
     "media": "언론·전문지",
@@ -183,6 +186,7 @@ def analyze_question(slug, r, cat_key, region_slug, scope, models, cmap):
         "methodology_version": r.get("methodology_version"),
         "genrank_url": f"https://www.genrank.com/ko-kr/q/{slug}",
         "summary": summary,
+        "cross": cross_of(responses),
         "responses": responses,
         "entities": r.get("entities") or [],
     }
@@ -191,6 +195,253 @@ def analyze_question(slug, r, cat_key, region_slug, scope, models, cmap):
 def dom_counter_for_resp(cits):
     c = Counter(x["domain"] for x in cits)
     return c.most_common(1)[0] if c else None
+
+
+def cross_of(responses):
+    """교차 오염(단일 출처 동시 점령) 탐지.
+
+    같은 질문에서 서로 다른 AI 2곳 이상의 답변 인용 목록에 똑같은 ‘상업·블로그’
+    (커뮤니티·블로그·SNS / 상업·중개 플랫폼 / 자사 공식 홈페이지) 도메인이 동시에 들어간
+    (질문, 도메인) 쌍을 cases 로, 공공·공식·언론 등 비상업 도메인이 함께 인용된 경우는
+    shared_good 으로 나눈다. top_domain_share 는 한 질문에서 최다 도메인이 차지한 점유율(독점률).
+    """
+    dom_count = Counter()
+    dom_models = defaultdict(dict)
+    dom_bucket = {}
+    for r in responses:
+        if r.get("status") != "ok":
+            continue
+        for c in r.get("citations") or []:
+            d = c["domain"]
+            dom_count[d] += 1
+            dom_bucket.setdefault(d, c.get("bucket"))
+            dom_models[d][r["id"]] = r["ko"]
+    total = sum(dom_count.values())
+    cases, shared_good = [], []
+    for d, cnt in dom_count.items():
+        if len(dom_models[d]) < 2:
+            continue
+        item = {"domain": d, "bucket": dom_bucket.get(d), "n_models": len(dom_models[d]),
+                "models": sorted(dom_models[d].values()), "count": cnt, "share": pct(cnt, total)}
+        (cases if dom_bucket.get(d) in COMMERCIAL_BUCKETS else shared_good).append(item)
+    cases.sort(key=lambda x: (-x["n_models"], -x["share"], -x["count"]))
+    shared_good.sort(key=lambda x: (-x["n_models"], -x["count"]))
+    top_dom, top_cnt = (dom_count.most_common(1)[0] if dom_count else (None, 0))
+    return {
+        "cases": cases,
+        "n_cases": len(cases),
+        "n_models_sum": sum(c["n_models"] for c in cases),
+        "shared_good": shared_good[:4],
+        "n_shared_good": len(shared_good),
+        "top_domain": top_dom,
+        "top_domain_bucket": dom_bucket.get(top_dom),
+        "top_domain_count": top_cnt,
+        "top_domain_share": pct(top_cnt, total) if total else 0,
+        "top_domain_models": sorted(dom_models[top_dom].values()) if top_dom else [],
+        "total_citations": total,
+    }
+
+
+def summarize_cross(all_questions):
+    """전체 질문의 cross 결과 → 홈 화면 ‘교차 오염 탐지기’ 요약."""
+    n_citations = 0
+    affected = 0
+    cases_total = 0
+    triple = 0
+    shared_good_total = 0
+    dom_stats = {}
+    all_cases = []
+    top_shares = []
+    monopoly = {"threshold": 20, "questions": 0, "max": None}
+    for slug, q in all_questions.items():
+        cr = q["cross"]
+        n_citations += cr["total_citations"]
+        if cr["n_cases"]:
+            affected += 1
+        cases_total += cr["n_cases"]
+        triple += sum(1 for c in cr["cases"] if c["n_models"] >= 3)
+        shared_good_total += cr.get("n_shared_good", 0)
+        for c in cr["cases"]:
+            d = dom_stats.setdefault(c["domain"], {"domain": c["domain"], "bucket": c["bucket"], "cases": 0,
+                                                    "max_models": 0, "citations": 0, "models": set(), "questions": []})
+            d["cases"] += 1
+            d["max_models"] = max(d["max_models"], c["n_models"])
+            d["citations"] += c["count"]
+            d["models"].update(c["models"])
+            d["questions"].append(slug)
+            all_cases.append({
+                "slug": slug, "text": q["text"], "category_key": q["category_key"], "scope": q["scope"],
+                "domain": c["domain"], "bucket": c["bucket"], "n_models": c["n_models"], "models": c["models"],
+                "count": c["count"], "share": c["share"], "total_citations": cr["total_citations"],
+                "official_share": q["summary"]["official_share"],
+                "commercial_share": q["summary"]["commercial_share"],
+                "is_top_domain": c["domain"] == cr["top_domain"],
+            })
+        share = cr["top_domain_share"]
+        top_shares.append(share)
+        if cr["top_domain"] and share >= monopoly["threshold"]:
+            monopoly["questions"] += 1
+        if cr["top_domain"] and (monopoly["max"] is None or share > monopoly["max"]["share"]):
+            monopoly["max"] = {"slug": slug, "text": q["text"], "domain": cr["top_domain"],
+                               "bucket": cr["top_domain_bucket"], "share": share,
+                               "count": cr["top_domain_count"], "total_citations": cr["total_citations"],
+                               "models": cr["top_domain_models"]}
+    nq = len(all_questions)
+    top_domains = []
+    for d in sorted(dom_stats.values(), key=lambda x: (-x["cases"], -x["max_models"], -x["citations"])):
+        top_domains.append({"domain": d["domain"], "bucket": d["bucket"], "cases": d["cases"],
+                            "max_models": d["max_models"], "citations": d["citations"],
+                            "models": sorted(d["models"]), "example_slug": d["questions"][0]})
+    # 경고 카드: 여러 AI가 동시에 인용(모델 수) → 점유율 → 인용 수. 도메인·질문이 겹치지 않게 6장.
+    ranked = sorted(all_cases, key=lambda x: (-x["n_models"], -x["share"], -x["count"]))
+    highlights, seen_dom, seen_q = [], set(), set()
+    for h in ranked:
+        if h["domain"] in seen_dom or h["slug"] in seen_q:
+            continue
+        highlights.append(h)
+        seen_dom.add(h["domain"])
+        seen_q.add(h["slug"])
+        if len(highlights) >= 6:
+            break
+    return {
+        "n_questions": nq,
+        "n_citations": n_citations,
+        "n_cases": cases_total,
+        "n_questions_affected": affected,
+        "affected_share": pct(affected, nq),
+        "triple_cases": triple,
+        "shared_good_cases": shared_good_total,
+        "n_domains": len(dom_stats),
+        "top_domains": top_domains[:10],
+        "highlights": highlights,
+        "monopoly": {
+            "threshold": monopoly["threshold"],
+            "questions": monopoly["questions"],
+            "share": pct(monopoly["questions"], nq),
+            "avg_share": round(sum(top_shares) / nq, 1) if nq else 0,
+            "max": monopoly["max"],
+        },
+    }
+
+
+def _norm_name(s):
+    return re.sub(r"\s+", "", str(s or "")).lower()
+
+
+def find_rank(name, ranking):
+    """AI 지명 이름과 GenRank 카테고리 순위표(상위 20)의 브랜드명을 공백 무시·포함 관계로 맞춘다."""
+    n = _norm_name(name)
+    if not n:
+        return None
+    for r in ranking:
+        rn = _norm_name(r.get("name"))
+        if rn and (rn == n or rn in n or n in rn):
+            return r
+    return None
+
+
+def summarize_timeline(categories, all_questions):
+    """10주 순위 이력(GenRank /categories/{key}/history)과 인용 출처 감별을 교차 검증."""
+    weeks = sorted({w for c in categories.values() for w, _ in (c.get("history_weeks") or [])})
+    cat_rows = []
+    total_changes = 0
+    for key, c in categories.items():
+        wk = [w for w, _ in (c.get("history_weeks") or [])]
+        top = c.get("history_top") or []
+        series = []
+        for i in range(len(wk)):
+            r1 = None
+            for e in top:
+                ranks = e.get("ranks") or []
+                if i < len(ranks) and ranks[i] == 1:
+                    r1 = e["name"]
+                    break
+            series.append(r1)
+        changes = sum(1 for i in range(1, len(series))
+                      if series[i] and series[i - 1] and series[i] != series[i - 1])
+        total_changes += changes
+        cur = top[0] if top else None
+        cur_series = (cur.get("ranks") if cur else []) or []
+        best = sum(1 for x in cur_series if x == 1)
+        cat_rows.append({
+            "key": key, "name": c["name"], "n_weeks": len(wk), "weeks": wk,
+            "series": series, "changes": changes,
+            "distinct_rank1": len(set(x for x in series if x)),
+            "current_rank1": cur["name"] if cur else None,
+            "current_rank1_ranks": cur_series,
+            "current_rank1_first": cur_series[0] if cur_series else None,
+            "current_rank1_weeks_at_1": best,
+            "top": [{"name": e["name"], "ranks": e.get("ranks") or []} for e in top[:5]],
+            "official_share": c["summary"]["official_share"],
+            "commercial_share": c["summary"]["commercial_share"],
+        })
+    # AI 1순위 추천 ↔ GenRank 카테고리 순위(상위 20) 대조
+    total_top1 = matched = matched_top3 = matched_rank1 = 0
+    zero_cases = []
+    for slug, q in all_questions.items():
+        cat = categories.get(q["category_key"]) or {}
+        ranking = cat.get("ranking") or []
+        top1_counter = Counter()
+        named = 0
+        for r in q["responses"]:
+            if r.get("status") != "ok":
+                continue
+            t = r.get("top3") or []
+            if not t:
+                continue
+            named += 1
+            total_top1 += 1
+            top1_counter[t[0]] += 1
+            rk = find_rank(t[0], ranking)
+            if rk:
+                matched += 1
+                if rk.get("rank", 99) <= 3:
+                    matched_top3 += 1
+                if rk.get("rank") == 1:
+                    matched_rank1 += 1
+        if q["summary"]["official_share"] == 0 and top1_counter:
+            name, n = top1_counter.most_common(1)[0]
+            rk = find_rank(name, ranking)
+            zero_cases.append({
+                "slug": slug, "text": q["text"], "category_key": q["category_key"],
+                "category_name": cat.get("name"), "top1": name, "n_models": n, "named_models": named,
+                "total_citations": q["summary"]["total_citations"],
+                "genrank_rank": rk.get("rank") if rk else None,
+                "genrank_delta": rk.get("delta") if rk else None,
+                "genrank_score": rk.get("score") if rk else None,
+                "genrank_url": rk.get("genrank_url") if rk else None,
+            })
+    zero_cases.sort(key=lambda x: (-x["n_models"], x["genrank_rank"] is None, -x["total_citations"]))
+    return {
+        "weeks": weeks,
+        "n_weeks": len(weeks),
+        "from_week": weeks[0] if weeks else None,
+        "to_week": weeks[-1] if weeks else None,
+        "n_categories": len(cat_rows),
+        "total_rank1_changes": total_changes,
+        "categories": cat_rows,
+        "top1": {"total": total_top1, "matched": matched, "matched_share": pct(matched, total_top1),
+                 "matched_top3": matched_top3, "matched_rank1": matched_rank1, "ranking_depth": 20},
+        "zero_public_cases": zero_cases[:6],
+        "zero_public_total": sum(1 for q in all_questions.values() if q["summary"]["official_share"] == 0),
+    }
+
+
+def cited_domain_index(all_questions):
+    """브라우저 ‘복붙 즉시 감별기’가 붙여넣은 도메인을 GenRank 스냅샷과 대조할 수 있게 한 경량 색인."""
+    m = {}
+    for q in all_questions.values():
+        for r in q["responses"]:
+            if r.get("status") != "ok":
+                continue
+            for c in r.get("citations") or []:
+                d = m.setdefault(c["domain"], {"bucket": c.get("bucket"), "questions": set(),
+                                                  "models": set(), "citations": 0})
+                d["questions"].add(q["slug"])
+                d["models"].add(r["id"])
+                d["citations"] += 1
+    return {k: {"bucket": v["bucket"], "questions": len(v["questions"]),
+                "models": len(v["models"]), "citations": v["citations"]} for k, v in m.items()}
 
 
 def aggregate_questions(qmap):
@@ -252,9 +503,14 @@ def main():
                             "genrank_url": "https://www.genrank.com/ko-kr/e/" + str(x["slug"])})
         hist = cat.get("history") or {}
         weeks = [w.get("week_start") for w in (hist.get("weeks") or [])]
+        # /history 응답의 points는 최상위 배열이고 entity_id로 엔티티와 이어진다 (주별 순위 → 엔티티 순위표)
+        pts_by_entity = defaultdict(dict)
+        for p in (hist.get("points") or []):
+            if p.get("week_start") and p.get("rank") is not None:
+                pts_by_entity[p.get("entity_id")][p.get("week_start")] = p.get("rank")
         hist_top = []
         for e in (hist.get("entities") or [])[:10]:
-            pts = {p.get("week_start"): p.get("rank") for p in (e.get("points") or [])}
+            pts = pts_by_entity.get(e.get("id"), {})
             hist_top.append({"name": e["name"], "slug": e["slug"], "current_rank": e.get("current_rank"),
                              "ranks": [pts.get(w) for w in weeks]})
         hist_weeks_mv = [(w.get("week_start"), w.get("methodology_version")) for w in (hist.get("weeks") or [])]
@@ -445,7 +701,10 @@ def main():
     }
 
     out = {"meta": site_meta, "overall": overall, "findings": findings, "categories": categories,
-           "regions": regions, "questions": all_questions}
+           "regions": regions, "questions": all_questions,
+           "cross": summarize_cross(all_questions),
+           "timeline": summarize_timeline(categories, all_questions),
+           "cited_domains": cited_domain_index(all_questions)}
     out_path = os.path.join(ROOT, "data", "site-data.json")
     json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     # 사람이 읽는 요약
@@ -453,6 +712,11 @@ def main():
     print("site-data.json:", os.path.getsize(out_path), "bytes")
     print("overall:", overall["total_citations"], "citations |", overall["shares"])
     print("naver share:", overall["naver_share"], "| zero-public q:", overall["zero_public_questions"], "/", overall["n_questions"])
+    print("cross: cases", out["cross"]["n_cases"], "| affected q", out["cross"]["n_questions_affected"], "/", out["cross"]["n_questions"],
+          "| monopoly q", out["cross"]["monopoly"]["questions"], "| highlights", len(out["cross"]["highlights"]))
+    print("timeline: weeks", out["timeline"]["n_weeks"], out["timeline"]["from_week"], "~", out["timeline"]["to_week"],
+          "| top1 matched", out["timeline"]["top1"]["matched"], "/", out["timeline"]["top1"]["total"],
+          "| zero-public cases", len(out["timeline"]["zero_public_cases"]))
     print("findings:", json.dumps(findings, ensure_ascii=False))
 
 
