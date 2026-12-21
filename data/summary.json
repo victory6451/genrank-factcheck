@@ -1,0 +1,553 @@
+{
+ "meta": {
+  "site_url": "https://victory6451.github.io/genrank-factcheck",
+  "source": "GenRank.com",
+  "source_url": "https://www.genrank.com",
+  "api_base": "https://www.genrank.com/api/v2",
+  "collected_at": "2026-12-21T07:32:13+00:00",
+  "week_start": "2026-12-20",
+  "week_previous": "2026-12-13",
+  "methodology_version": "7.2",
+  "attribution": "출처: GenRank.com",
+  "disclaimer": "AI 추천 결과는 품질·판매 순위가 아닙니다",
+  "bucket_order": [
+   "public",
+   "media",
+   "community",
+   "platform",
+   "own",
+   "other"
+  ],
+  "bucket_labels": {
+   "public": "공공·공식기관",
+   "media": "언론·전문지",
+   "community": "커뮤니티·블로그·SNS",
+   "platform": "상업·중개 플랫폼",
+   "own": "자사 공식 홈페이지",
+   "other": "기타·미분류"
+  },
+  "bucket_short": {
+   "public": "공공·공식",
+   "media": "언론·전문지",
+   "community": "커뮤니티·블로그",
+   "platform": "상업·중개",
+   "own": "자사 홈페이지",
+   "other": "기타"
+  },
+  "models": [
+   {
+    "id": "openai/gpt-6-luna",
+    "short": "gpt",
+    "name": "GPT-6 Luna",
+    "ko": "GPT-6 Luna",
+    "provider": "OpenAI",
+    "weight": 0.25,
+    "weight_pct": 25,
+    "web_search": true
+   },
+   {
+    "id": "serpapi/naver-ai-overview",
+    "short": "naver_brief",
+    "name": "Naver AI Briefing",
+    "ko": "네이버 AI 브리핑",
+    "provider": "Naver",
+    "weight": 0.23,
+    "weight_pct": 23,
+    "web_search": true
+   },
+   {
+    "id": "anthropic/claude-haiku-5.5",
+    "short": "claude",
+    "name": "Claude Haiku 5.5",
+    "ko": "Claude Haiku 5.5",
+    "provider": "Anthropic",
+    "weight": 0.19,
+    "weight_pct": 19,
+    "web_search": true
+   },
+   {
+    "id": "google/gemini-3.5-flash-lite",
+    "short": "gemini",
+    "name": "Gemini 3.5 Flash-Lite",
+    "ko": "Gemini 3.5 Flash-Lite",
+    "provider": "Google",
+    "weight": 0.16,
+    "weight_pct": 16,
+    "web_search": true
+   },
+   {
+    "id": "serpapi/google-ai-overview",
+    "short": "google",
+    "name": "Google AI Overviews",
+    "ko": "구글 AI 개요",
+    "provider": "Google",
+    "weight": 0.09,
+    "weight_pct": 9,
+    "web_search": true
+   },
+   {
+    "id": "serpapi/naver-ai-mode",
+    "short": "naver_tab",
+    "name": "Naver AI Tab",
+    "ko": "네이버 AI 탭",
+    "provider": "Naver",
+    "weight": 0.08,
+    "weight_pct": 8,
+    "web_search": true
+   }
+  ],
+  "counts": {
+   "categories": 12,
+   "category_rankings": 12,
+   "national_questions": 36,
+   "regions": 5,
+   "regional_questions": 38,
+   "question_results_total": 74,
+   "api_calls_total": 194
+  }
+ },
+ "overall": {
+  "n_questions": 74,
+  "n_national": 36,
+  "n_regional": 38,
+  "n_categories": 12,
+  "n_regions": 5,
+  "n_responses": 439,
+  "n_empty_responses": 5,
+  "total_citations": 2530,
+  "buckets": {
+   "public": 61,
+   "media": 47,
+   "community": 593,
+   "platform": 1046,
+   "own": 696,
+   "other": 87
+  },
+  "shares": {
+   "public": 2.4,
+   "media": 1.9,
+   "community": 23.4,
+   "platform": 41.3,
+   "own": 27.5,
+   "other": 3.4
+  },
+  "official_share": 2.4,
+  "media_share": 1.9,
+  "commercial_share": 92.3,
+  "naver_share": 39.5,
+  "naver_citations": 1000,
+  "distinct_domains": 808,
+  "zero_public_questions": 36,
+  "zero_public_slugs": [
+   "health-dermatology-best-acne-scars",
+   "health-orthopedics-best-foot-ankle",
+   "legal-personal-injury-best-traffic-accident",
+   "legal-personal-injury-transactional-legal-fees",
+   "legal-realestate-best-general-3",
+   "financial-insurance-best-general-2",
+   "financial-loans-best-general-2",
+   "education-math-best-high-school-sat",
+   "education-math-best-one-on-one",
+   "education-math-best-elementary",
+   "education-english-best-conversation",
+   "realestate-agents-best-proptech-agent",
+   "services-health-dental--cheonan",
+   "services-health-oriental--cheonan",
+   "services-legal-personal-injury--cheonan",
+   "services-professional-labor--cheonan",
+   "services-education-math--cheonan",
+   "services-education-english--cheonan",
+   "services-health-dental--asan",
+   "services-health-dermatology--asan",
+   "services-health-orthopedics--asan",
+   "services-health-oriental--asan",
+   "services-education-math--asan",
+   "services-education-english--asan",
+   "services-health-dental--cheongju",
+   "services-health-dermatology--cheongju",
+   "services-health-oriental--cheongju",
+   "services-legal-personal-injury--cheongju",
+   "services-education-math--cheongju",
+   "services-education-english--cheongju",
+   "services-health-oriental--seoul-gangnam",
+   "services-professional-labor--seoul-gangnam",
+   "services-education-math--seoul-gangnam",
+   "services-education-english--seoul-gangnam",
+   "services-health-dermatology--seoul-jongno",
+   "services-education-english--seoul-jongno"
+  ],
+  "top_domains": [
+   {
+    "domain": "map.naver.com",
+    "citations": 350,
+    "bucket": "platform"
+   },
+   {
+    "domain": "m.place.naver.com",
+    "citations": 291,
+    "bucket": "platform"
+   },
+   {
+    "domain": "blog.naver.com",
+    "citations": 258,
+    "bucket": "community"
+   },
+   {
+    "domain": "genrank.com",
+    "citations": 73,
+    "bucket": "other"
+   },
+   {
+    "domain": "my-doctor.io",
+    "citations": 46,
+    "bucket": "platform"
+   },
+   {
+    "domain": "youtube.com",
+    "citations": 43,
+    "bucket": "community"
+   },
+   {
+    "domain": "cafe.naver.com",
+    "citations": 41,
+    "bucket": "community"
+   },
+   {
+    "domain": "m.blog.naver.com",
+    "citations": 37,
+    "bucket": "community"
+   },
+   {
+    "domain": "modoodoc.com",
+    "citations": 35,
+    "bucket": "platform"
+   },
+   {
+    "domain": "daangn.com",
+    "citations": 30,
+    "bucket": "platform"
+   },
+   {
+    "domain": "academy.prompie.com",
+    "citations": 27,
+    "bucket": "platform"
+   },
+   {
+    "domain": "cashdoc.me",
+    "citations": 26,
+    "bucket": "platform"
+   },
+   {
+    "domain": "dentstat.com",
+    "citations": 20,
+    "bucket": "platform"
+   },
+   {
+    "domain": "classup.io",
+    "citations": 19,
+    "bucket": "platform"
+   },
+   {
+    "domain": "academy.hakwonsin.co.kr",
+    "citations": 14,
+    "bucket": "platform"
+   }
+  ],
+  "by_model": {
+   "gpt": {
+    "id": "openai/gpt-6-luna",
+    "ko": "GPT-6 Luna",
+    "name": "GPT-6 Luna",
+    "provider": "OpenAI",
+    "weight_pct": 25,
+    "n": 211,
+    "buckets": {
+     "public": 38,
+     "media": 1,
+     "community": 5,
+     "platform": 44,
+     "own": 123,
+     "other": 0
+    },
+    "shares": {
+     "public": 18.0,
+     "media": 0.5,
+     "community": 2.4,
+     "platform": 20.9,
+     "own": 58.3,
+     "other": 0.0
+    },
+    "official_share": 18.0,
+    "media_share": 0.5,
+    "community_share": 2.4,
+    "platform_share": 20.9,
+    "own_share": 58.3,
+    "commercial_share": 81.5
+   },
+   "naver_brief": {
+    "id": "serpapi/naver-ai-overview",
+    "ko": "네이버 AI 브리핑",
+    "name": "Naver AI Briefing",
+    "provider": "Naver",
+    "weight_pct": 23,
+    "n": 407,
+    "buckets": {
+     "public": 1,
+     "media": 6,
+     "community": 209,
+     "platform": 64,
+     "own": 69,
+     "other": 58
+    },
+    "shares": {
+     "public": 0.2,
+     "media": 1.5,
+     "community": 51.4,
+     "platform": 15.7,
+     "own": 17.0,
+     "other": 14.3
+    },
+    "official_share": 0.2,
+    "media_share": 1.5,
+    "community_share": 51.4,
+    "platform_share": 15.7,
+    "own_share": 17.0,
+    "commercial_share": 84.0
+   },
+   "claude": {
+    "id": "anthropic/claude-haiku-5.5",
+    "ko": "Claude Haiku 5.5",
+    "name": "Claude Haiku 5.5",
+    "provider": "Anthropic",
+    "weight_pct": 19,
+    "n": 316,
+    "buckets": {
+     "public": 5,
+     "media": 15,
+     "community": 72,
+     "platform": 130,
+     "own": 88,
+     "other": 6
+    },
+    "shares": {
+     "public": 1.6,
+     "media": 4.7,
+     "community": 22.8,
+     "platform": 41.1,
+     "own": 27.8,
+     "other": 1.9
+    },
+    "official_share": 1.6,
+    "media_share": 4.7,
+    "community_share": 22.8,
+    "platform_share": 41.1,
+    "own_share": 27.8,
+    "commercial_share": 91.8
+   },
+   "gemini": {
+    "id": "google/gemini-3.5-flash-lite",
+    "ko": "Gemini 3.5 Flash-Lite",
+    "name": "Gemini 3.5 Flash-Lite",
+    "provider": "Google",
+    "weight_pct": 16,
+    "n": 440,
+    "buckets": {
+     "public": 11,
+     "media": 8,
+     "community": 52,
+     "platform": 95,
+     "own": 266,
+     "other": 8
+    },
+    "shares": {
+     "public": 2.5,
+     "media": 1.8,
+     "community": 11.8,
+     "platform": 21.6,
+     "own": 60.5,
+     "other": 1.8
+    },
+    "official_share": 2.5,
+    "media_share": 1.8,
+    "community_share": 11.8,
+    "platform_share": 21.6,
+    "own_share": 60.5,
+    "commercial_share": 93.9
+   },
+   "google": {
+    "id": "serpapi/google-ai-overview",
+    "ko": "구글 AI 개요",
+    "name": "Google AI Overviews",
+    "provider": "Google",
+    "weight_pct": 9,
+    "n": 327,
+    "buckets": {
+     "public": 5,
+     "media": 7,
+     "community": 135,
+     "platform": 62,
+     "own": 118,
+     "other": 0
+    },
+    "shares": {
+     "public": 1.5,
+     "media": 2.1,
+     "community": 41.3,
+     "platform": 19.0,
+     "own": 36.1,
+     "other": 0.0
+    },
+    "official_share": 1.5,
+    "media_share": 2.1,
+    "community_share": 41.3,
+    "platform_share": 19.0,
+    "own_share": 36.1,
+    "commercial_share": 96.3
+   },
+   "naver_tab": {
+    "id": "serpapi/naver-ai-mode",
+    "ko": "네이버 AI 탭",
+    "name": "Naver AI Tab",
+    "provider": "Naver",
+    "weight_pct": 8,
+    "n": 829,
+    "buckets": {
+     "public": 1,
+     "media": 10,
+     "community": 120,
+     "platform": 651,
+     "own": 32,
+     "other": 15
+    },
+    "shares": {
+     "public": 0.1,
+     "media": 1.2,
+     "community": 14.5,
+     "platform": 78.5,
+     "own": 3.9,
+     "other": 1.8
+    },
+    "official_share": 0.1,
+    "media_share": 1.2,
+    "community_share": 14.5,
+    "platform_share": 78.5,
+    "own_share": 3.9,
+    "commercial_share": 96.9
+   }
+  },
+  "national": {
+   "total_citations": 1130,
+   "buckets": {
+    "public": 45,
+    "media": 45,
+    "community": 420,
+    "platform": 199,
+    "own": 372,
+    "other": 49
+   },
+   "shares": {
+    "public": 4.0,
+    "media": 4.0,
+    "community": 37.2,
+    "platform": 17.6,
+    "own": 32.9,
+    "other": 4.3
+   },
+   "official_share": 4.0,
+   "commercial_share": 87.7,
+   "media_share": 4.0,
+   "naver_share": 29.2,
+   "naver_citations": 330,
+   "n_questions": 36
+  },
+  "regional": {
+   "total_citations": 1400,
+   "buckets": {
+    "public": 16,
+    "media": 2,
+    "community": 173,
+    "platform": 847,
+    "own": 324,
+    "other": 38
+   },
+   "shares": {
+    "public": 1.1,
+    "media": 0.1,
+    "community": 12.4,
+    "platform": 60.5,
+    "own": 23.1,
+    "other": 2.7
+   },
+   "official_share": 1.1,
+   "commercial_share": 96.0,
+   "media_share": 0.1,
+   "naver_share": 47.9,
+   "naver_citations": 670,
+   "n_questions": 38
+  }
+ },
+ "findings": {
+  "overall_official_share": 2.4,
+  "overall_commercial_share": 92.3,
+  "overall_naver_share": 39.5,
+  "zero_public_ratio": 48.6,
+  "lowest_official_cats": [
+   {
+    "key": "services-education-math",
+    "name": "수학학원",
+    "official_share": 0.0
+   },
+   {
+    "key": "services-financial-insurance",
+    "name": "보험",
+    "official_share": 2.2
+   },
+   {
+    "key": "services-education-english",
+    "name": "영어학원",
+    "official_share": 2.2
+   }
+  ],
+  "highest_official_cats": [
+   {
+    "key": "services-health-orthopedics",
+    "name": "정형외과",
+    "official_share": 9.8,
+    "media_share": 4.3
+   },
+   {
+    "key": "services-health-dental",
+    "name": "치과",
+    "official_share": 8.5,
+    "media_share": 2.4
+   },
+   {
+    "key": "services-realestate-agents",
+    "name": "부동산 중개업소",
+    "official_share": 5.1,
+    "media_share": 2.0
+   }
+  ],
+  "most_community_cats": [
+   {
+    "key": "services-financial-insurance",
+    "name": "보험",
+    "community_share": 65.2
+   },
+   {
+    "key": "services-financial-loans",
+    "name": "대출 서비스",
+    "community_share": 60.0
+   },
+   {
+    "key": "services-education-math",
+    "name": "수학학원",
+    "community_share": 54.1
+   }
+  ],
+  "national_vs_regional": {
+   "national_official": 4.0,
+   "regional_official": 1.1
+  }
+ }
+}

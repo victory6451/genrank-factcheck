@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://victory6451.github.io/genrank-factcheck/sitemap.xml
