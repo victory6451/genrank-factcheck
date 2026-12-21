@@ -78,24 +78,38 @@
 
   <h3 class="sec-title"><span class="sec-en">06 · AI TOOLS</span>AI 도구 사용 범위</h3>
   <div class="panel">
-  <p>수집 스크립트, 분류 규칙, 분석·정적 사이트 생성 코드, 화면 문구와 디자인 초안 작성에 <strong>Pickle</strong>(사용자의 AI 비서, Claude 계열 모델 기반)을 사용했습니다. 데이터 자체는 GenRank.com API v2 응답이며, 사이트의 모든 수치와 표는 스냅샷 JSON에서 스크립트로 계산해 정적 HTML에 넣었습니다. API 키는 저장소·화면·스냅샷 어디에도 기록하지 않았습니다. 생성 코드와 데이터는 프로젝트 저장소에서 그대로 확인할 수 있습니다.</p>
+  <p>수집 스크립트, 분류 규칙, 분석·정적 사이트 생성 코드, 화면 문구와 디자인 초안 작성에 <strong>Pickle</strong>(사용자의 AI 비서, Claude 계열 모델 기반)을 사용했습니다. 데이터 자체는 GenRank.com API v2 응답이며, 사이트의 정적 수치와 표는 스냅샷 JSON에서 스크립트로 계산해 정적 HTML에 넣었고, 첫 화면 감별 데스크는 브라우저에서 같은 지표를 다시 계산하며, ‘실시간 API v2 재조회’는 브라우저가 GenRank.com API v2를 직접 호출해 새 응답을 다시 분류합니다. API 키는 저장소·화면·스냅샷 어디에도 기록하지 않았습니다. 생성 코드와 데이터는 프로젝트 저장소에서 그대로 확인할 수 있습니다.</p>
   </div>
 
   <h3 class="sec-title"><span class="sec-en">07 · API ROUTES</span>사용한 GenRank API 경로</h3>
   <div class="panel">
   <ul class="col-list">
-    <li><code>GET /runs?language=ko</code>, <code>GET /runs?language=ko&amp;scope=regional</code> — 측정 주·실행 상태</li>
-    <li><code>GET /categories?language=ko</code> — 카테고리 목록</li>
-    <li><code>GET /categories/{key}/rankings</code>, <code>/history</code>, <code>/matrix</code>, <code>/citations</code>, <code>/questions</code> — 분야별 순위·이력·AI별 언급·인용·질문</li>
-    <li><code>GET /questions/{slug}/results?language=ko</code> — 질문별 AI 6곳 원문 답변·인용 URL·지명 엔티티</li>
+    <li><code>GET /questions/{slug}/results?language=ko</code> — 질문별 AI 6곳 원문 답변·인용 URL·지명 엔티티. 스냅샷 수집, 루트 <code>genrank_api.py</code>, 화면의 <strong>실시간 API v2 재조회</strong>(<code>web/app.js</code>의 <code>fetch()</code>)가 호출</li>
+    <li><code>GET /categories/{key}/rankings?language=ko</code> — 분야별 최신 주 순위·지난주 순위. 분야 페이지 순위표와 실시간 재조회</li>
+    <li><code>GET /categories/{key}/citations?language=ko</code> — 분야별 인용 도메인 집계</li>
+    <li><code>GET /categories/{key}/history</code>, <code>/matrix</code>, <code>/questions</code> — 순위 이력·AI별 언급 매트릭스·분야 질문 목록</li>
+    <li><code>GET /regions?language=ko</code>, <code>GET /models?language=ko</code>, <code>GET /methodology?language=ko</code> — 지역·AI 패널·방법론. 실시간 재조회 패널에서도 직접 호출</li>
+    <li><code>GET /runs?language=ko</code> · <code>GET /categories?language=ko</code> · <code>GET /sources?language=ko</code> — 스냅샷 수집(측정 주·분야 목록·전체 출처)</li>
     <li><code>GET /categories/{key}/questions?language=ko&amp;region_id={id}</code> — 지역 질문</li>
-    <li><code>GET /regions?language=ko</code>, <code>GET /models?language=ko</code>, <code>GET /methodology?language=ko</code>, <code>GET /sources?language=ko</code> — 지역·패널·방법론·전체 출처</li>
+  </ul>
+  <p class="note">직접 호출 파일: 저장소 루트 <code>genrank_api.py</code> (예: <code>python3 genrank_api.py question health-dental-best-wisdom-tooth</code>), 브라우저 코드 <code>web/app.js</code>, 수집기 <code>scripts/collect_snapshot.py</code>. 사용법은 저장소 루트 <code>API_USAGE.md</code>에 정리했습니다. 베이스 <code>https://www.genrank.com/api/v2</code>, 모든 요청에 <code>Authorization: Bearer $GENRANK_API_KEY</code> + <code>language=ko</code>.</p>
+  </div>
+
+  <h3 class="sec-title"><span class="sec-en">08 · DESK TOOLS</span>화면이 이어 주는 일 — 영수증·액션 바·감별함·실시간 재조회</h3>
+  <div class="panel">
+  <ul class="col-list">
+    <li><strong>AI 추천 영수증(근거 대조 영수증)</strong> — AI 6곳이 1순위로 민 곳 각각에 공공·공식 인용이 있는지 대조하고, 합의도에 따른 ‘AI끼리 말 다름’ 경보와 광고성 도메인(커뮤니티·상업·중개·자사) 점유율 게이지를 한 장에 담았습니다.</li>
+    <li><strong>지금 할 행동 액션 바</strong> — 판정 바로 아래에서 ① 분야별 공식 기관 교차 확인 링크(심평원 병원평가·금감원 파인·대한법률구조공단·대한변호사협회·한국공인노무사회·나이스 학원서비스·한국공인중개사협회 등), ② 실시간 API v2 재조회, ③ 내 감별함에 담기, ④ 팩트체크 요약 복사를 바로 할 수 있습니다.</li>
+    <li><strong>내 감별함</strong> — 관심 질문을 브라우저(localStorage)에 저장해 공공·상업 비율과 측정 주를 기록하고, 다음 측정 주(일요일 00:00 KST)에 새 수치와 나란히 비교합니다. JSON·텍스트 내보내기와 일요일 재확인 일정 링크를 함께 제공합니다.</li>
+    <li><strong>실시간 API v2 재조회</strong> — GenRank API 키(선택, 브라우저 탭의 sessionStorage에만 보관·서버 전송 없음)로 <code>fetch()</code> 호출을 시도하고, 성공하면 새 응답을 브라우저에서 6버킷으로 다시 분류해 스냅샷과의 차이를 보여 줍니다. 키 미입력·느린 응답(12초 타임아웃)·한도 초과(429)·서버 오류(5xx)·네트워크/CORS 오류에는 이유를 안내하고 저장된 스냅샷으로 안전하게 폴백합니다.</li>
+    <li><strong>데이터 파일 구조</strong> — 배포본 <code>assets/site-data.json</code>은 질문 요약·분류·지역 목록만 담은 경량 인덱스이고, 응답 원문은 <code>assets/q/{slug}.json</code>으로 질문별로 나눠 필요할 때 불러옵니다. 인용 도메인 6분류 사전은 <code>assets/domain_buckets.json</code>입니다.</li>
   </ul>
   </div>
 </div>
 
 </main>
 <footer class="site-foot"><div class="wrap"><div class="disc"><strong>출처: GenRank.com</strong> · <strong>AI 추천 결과는 품질·판매 순위가 아닙니다.</strong> 이 페이지는 GenRank.com 공개 API v2가 2026-12-21에 제공한 한국어 주간 지수의 스냅샷(측정 주 2026-12-20 시작, 방법론 v7.2)을 감별기가 분류·집계한 결과입니다. GenRank.com은 이 리포트를 보증하거나 후원하지 않습니다.</div><div class="foot-grid"><div><p>데이터 출처: <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a> · <a href="https://www.genrank.com/methodology" target="_blank" rel="noopener">GenRank 방법론</a> · <a href="https://www.genrank.com/terms#data-license" target="_blank" rel="noopener">데이터 이용 조건</a>. GenRank.com 약관에 따라 출처를 밝히고 데이터를 가공·분석해 씁니다.</p><p>AI 도구 사용: 데이터 수집·분류·사이트 생성 코드와 문장·디자인 초안 작성에 Pickle(AI 비서)을 사용했습니다. 자세한 범위는 <a href="../about/index.html">방법론</a>에 적었습니다.</p><p>측정 주 2026-12-20 시작 (KST) · 방법론 v7.2 · 출처 GenRank.com · AI 추천 결과는 품질·판매 순위가 아닙니다.</p></div><div><p><a href="../index.html">인터랙티브 리포트</a><br><a href="../index.html#categories">분야별 리포트</a><br><a href="../regions/index.html">지역별 리포트</a><br><a href="../about/index.html">방법론과 분류 기준</a></p></div></div></div></footer>
+<script src="../assets/app.js" defer></script>
 
 </body>
 </html>
