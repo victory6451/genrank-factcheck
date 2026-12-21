@@ -20,7 +20,7 @@
 <meta name="twitter:title" content="방법론과 분류 기준 — AI 추천 감별기">
 <meta name="twitter:description" content="GenRank.com API v2 스냅샷(2026-12-20 시작 주, 방법론 v7.2)을 인용 출처 6분류·합의도·쏠림 지표로 분석하는 방법과 한계, AI 도구 사용 범위.">
 <meta name="twitter:image" content="https://victory6451.github.io/genrank-factcheck/og/about.png">
-<link rel="stylesheet" href="../assets/style.css?v=20261222b">
+<link rel="stylesheet" href="../assets/style.css?v=20261222c">
 </head>
 <body>
 <div class="topbar"><div class="wrap"><span><strong>출처: GenRank.com</strong> · AI 추천 결과는 품질·판매 순위가 아닙니다</span><span>측정 주 2026-12-20 시작 (KST) · 방법론 v7.2</span></div></div>
@@ -105,11 +105,21 @@
     <li><strong>데이터 파일 구조</strong> — 배포본 <code>assets/site-data.json</code>은 질문 요약·분류·지역 목록만 담은 경량 인덱스이고, 응답 원문은 <code>assets/q/{slug}.json</code>으로 질문별로 나눠 필요할 때 불러옵니다. 인용 도메인 6분류 사전은 <code>assets/domain_buckets.json</code>입니다.</li>
   </ul>
   </div>
+
+  <h3 class="sec-title"><span class="sec-en">09 · NEW IN V3</span>3차 고도화 — 복붙 즉시 감별기 · 교차 오염 탐지기 · 10주 시계열 교차 검증 · 자동 갱신</h3>
+  <div class="panel">
+  <ul class="col-list">
+    <li><strong>AI 추천 복붙 즉시 감별기</strong> — 첫 화면에 ChatGPT·Gemini·네이버 AI가 준 추천 답변을 그대로 붙여 넣으면, 브라우저가 본문의 인용 URL·링크 제목·도메인을 추출해 6분류 사전(906개 도메인)으로 분류하고, GenRank.com 인용 도메인 808개 색인과 대조해 신호등 판정·행동 제안을 띄웁니다. 붙여넣은 내용은 서버로 보내지 않고 브라우저 안에서만 분석합니다.</li>
+    <li><strong>교차 오염(단일 출처 동시 점령) 탐지기</strong> — AI 6곳의 인용 URL 2,530건을 도메인별로 역추적해, 같은 질문에서 2곳 이상 AI가 똑같은 상업·블로그 도메인을 동시에 인용한 (질문, 도메인) 쌍 195건·영향 질문 71/74개(95.9%)와 단일 도메인 독점률(질문의 20% 이상, 50개 질문)을 계산합니다. 질문별 리포트에도 교차 오염 카드가 붙습니다.</li>
+    <li><strong>10주 시계열 × 공공 데이터 교차 검증</strong> — GenRank API v2 <code>/categories/{key}/history</code>의 주별 순위(2026-10-18 ~ 2026-12-20)를 복원해 최신 1위 브랜드의 순위 흐름을 그리고, AI 1순위 추천 403건을 카테고리 순위 상위 20위와 대조했습니다(일치 159건). 공공·공식 인용 0건인데 AI들이 한목소리로 추천한 사례도 순위·순위 변동과 함께 보여 줍니다.</li>
+    <li><strong>새 측정 주 자동 갱신</strong> — 저장소 <code>.github/workflows/weekly-genrank-refresh.yml</code>이 매주 일요일 01:00 KST(<code>cron: '0 16 * * 6'</code>)에 <code>collect_snapshot.py → classify_sources.py → analyze.py → build_site.py</code>를 실행해 <code>gh-pages</code>를 자동 배포합니다. 화면에서도 현재 날짜(KST)가 <code>meta.week_start</code> + 7일을 넘기면 상단 배너로 알리고, 원클릭으로 GenRank API v2 최신 응답을 다시 불러옵니다.</li>
+  </ul>
+  </div>
 </div>
 
 </main>
 <footer class="site-foot"><div class="wrap"><div class="disc"><strong>출처: GenRank.com</strong> · <strong>AI 추천 결과는 품질·판매 순위가 아닙니다.</strong> 이 페이지는 GenRank.com 공개 API v2가 2026-12-21에 제공한 한국어 주간 지수의 스냅샷(측정 주 2026-12-20 시작, 방법론 v7.2)을 감별기가 분류·집계한 결과입니다. GenRank.com은 이 리포트를 보증하거나 후원하지 않습니다.</div><div class="foot-grid"><div><p>데이터 출처: <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a> · <a href="https://www.genrank.com/methodology" target="_blank" rel="noopener">GenRank 방법론</a> · <a href="https://www.genrank.com/terms#data-license" target="_blank" rel="noopener">데이터 이용 조건</a>. GenRank.com 약관에 따라 출처를 밝히고 데이터를 가공·분석해 씁니다.</p><p>AI 도구 사용: 데이터 수집·분류·사이트 생성 코드와 문장·디자인 초안 작성에 Pickle(AI 비서)을 사용했습니다. 자세한 범위는 <a href="../about/index.html">방법론</a>에 적었습니다.</p><p>측정 주 2026-12-20 시작 (KST) · 방법론 v7.2 · 출처 GenRank.com · AI 추천 결과는 품질·판매 순위가 아닙니다.</p></div><div><p><a href="../index.html">인터랙티브 리포트</a><br><a href="../index.html#categories">분야별 리포트</a><br><a href="../regions/index.html">지역별 리포트</a><br><a href="../about/index.html">방법론과 분류 기준</a></p></div></div></div></footer>
-<script src="../assets/app.js?v=20261222b" defer></script>
+<script src="../assets/app.js?v=20261222c" defer></script>
 
 </body>
 </html>
