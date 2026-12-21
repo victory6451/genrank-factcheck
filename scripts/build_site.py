@@ -814,6 +814,7 @@ def build_static(S):
     items = "".join(f'<url><loc>{esc(base + "/" + p)}</loc><lastmod>{today}</lastmod></url>' for p in paths)
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + items + "</urlset>\n")
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n")
+    write(".nojekyll", "")  # GitHub Pages: Jekyll 처리 없이 정적 파일을 그대로 서빙
     # 404
     body = ('<div style="max-width:760px;margin:0 auto;padding:80px 22px;font-family:Pretendard,\'Malgun Gothic\',sans-serif;color:#191F28">'
             '<p style="color:#3182F6;font-weight:800;margin:0 0 6px">404</p>'
