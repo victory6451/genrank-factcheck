@@ -1,68 +1,208 @@
+"""첫 화면·인터랙션·실시간 API v2·감별함 동작 검증 + 스크린샷.
+
+사용: (site/ 를 8765 포트로 서빙한 뒤)
+  python3 scripts/preview_shots.py [BASE]
+환경변수 GENRANK_API_KEY 가 있으면 '--disable-web-security' 브라우저로
+실시간 API v2 재조회 성공 경로까지 검증한다(키는 sessionStorage에만 주입, 출력·저장 없음).
+"""
 from playwright.sync_api import sync_playwright
 import sys, json, os
-os.makedirs("scratch", exist_ok=True)
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765"
+os.makedirs("scratch", exist_ok=True)
 out = {}
-with sync_playwright() as p:
-    b = p.chromium.launch()
-    # Desktop
-    pg = b.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+
+
+def new_desktop(browser, **kw):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 1000}, device_scale_factor=1, **kw)
+    pg = ctx.new_page()
     errs = []
     pg.on("console", lambda m: errs.append(("console", m.type, m.text)) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append(("pageerror", str(e))))
-    pg.on("requestfailed", lambda r: errs.append(("reqfail", r.url)))
+    return ctx, pg, errs
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+
+    # ---------- 1) 데스크톱 첫 화면 ----------
+    ctx, pg, errs = new_desktop(b, permissions=["clipboard-read", "clipboard-write"])
     pg.goto(BASE + "/index.html", wait_until="networkidle")
+    pg.wait_for_timeout(300)
     pg.screenshot(path="preview_desktop.png")
     out["desktop_title"] = pg.title()
-    out["desktop_h1"] = pg.locator(".lede").first.inner_text()[:120]
-    # full desk top screenshot for QA
-    pg.locator("#desk").scroll_into_view_if_needed()
-    pg.wait_for_timeout(300)
-    pg.screenshot(path="scratch/qa_desk_initial.png")
-    # interaction: change category
-    pg.select_option("#sel-cat", "services-financial-insurance")
-    pg.wait_for_timeout(500)
-    out["after_cat_q"] = pg.locator(".report-q").inner_text()
-    out["after_cat_kicker"] = pg.locator(".report-head .kicker").inner_text()
-    pg.screenshot(path="scratch/qa_insurance.png")
-    # change question
-    opts = pg.eval_on_selector("#sel-q", "el => Array.from(el.options).map(o=>o.value)")
-    out["insurance_q_opts"] = opts
-    if len(opts) > 1:
-        pg.select_option("#sel-q", opts[1])
-        pg.wait_for_timeout(400)
-        out["after_q_change"] = pg.locator(".report-q").inner_text()
-    # region cheonan + cat dental
-    pg.select_option("#sel-cat", "services-health-dental")
-    pg.select_option("#sel-region", "cheonan")
-    pg.wait_for_timeout(500)
-    out["cheonan_q"] = pg.locator(".report-q").inner_text()
-    out["cheonan_verdict"] = pg.locator(".big-figure").first.inner_text()
-    pg.screenshot(path="scratch/qa_cheonan_dental.png")
-    # region with missing question
-    pg.select_option("#sel-cat", "services-financial-insurance")
-    pg.wait_for_timeout(400)
-    out["missing_msg"] = pg.locator("#report-body").inner_text()[:160]
-    out["hash"] = pg.evaluate("location.hash")
-    out["errors"] = errs
-    pg.close()
+    out["hero_h1"] = pg.locator("h1.hero-title").inner_text()[:160]
+    out["scenarios"] = pg.locator(".scenario-chip").count()
+    out["gamham_visible_first_screen"] = pg.locator("#gamham").is_visible()
+    out["gamham_box"] = pg.locator("#gamham").bounding_box()
+    out["action_bar_count"] = pg.locator(".action-bar").count()
+    out["receipt_count"] = pg.locator(".receipt").count()
+    out["live_panel_count"] = pg.locator("#live-panel").count()
 
-    # Mobile
-    m = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
-    m.goto(BASE + "/index.html", wait_until="networkidle")
+    # 첫 화면 아래 요소 스크린샷
+    pg.locator(".action-bar").first.scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_action_bar.png")
+    pg.locator(".receipt").first.scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_receipt.png")
+    pg.locator("#live-panel").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_live_panel.png")
+
+    # ---------- 2) 내 감별함 저장 (/api 저장 버튼) ----------
+    pg.locator(".action-bar [data-act=save]").first.scroll_into_view_if_needed()
+    pg.locator(".action-bar [data-act=save]").first.click()
+    pg.wait_for_timeout(400)
+    out["gamham_count_after_save"] = pg.locator("#gamham-count").inner_text()
+    out["gamham_items"] = pg.locator(".gamham-item").count()
+    out["gamham_item_1"] = pg.locator(".gamham-item").first.inner_text()[:200]
+    out["gamham_storage_len"] = pg.evaluate("JSON.parse(localStorage.getItem('genrank_gamham_v1')||'[]').length")
+    out["toast_after_save"] = pg.locator("#toast").inner_text() if pg.locator("#toast").count() else ""
+
+    # 새로고침 후에도 유지되는지(다시 찾아올 이유)
+    pg.reload(wait_until="networkidle"); pg.wait_for_timeout(300)
+    out["gamham_count_after_reload"] = pg.locator("#gamham-count").inner_text()
+    pg.locator("#gamham").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_gamham_saved.png")
+
+    # ---------- 3) 시나리오 칩 → 질문 전환 ----------
+    pg.locator(".scenario-chip").nth(4).click()  # 천안 치과 예약 전
+    pg.wait_for_timeout(700)
+    out["after_chip_q"] = pg.locator(".report-q").inner_text()
+    out["after_chip_kicker"] = pg.locator(".report-head .kicker").inner_text()
+    out["hash_after_chip"] = pg.evaluate("location.hash")
+    out["receipt_after_chip"] = pg.locator(".receipt-title").inner_text()
+
+    # ---------- 4) 분야 변경 → 액션 바 공식 링크 교체 ----------
+    pg.select_option("#sel-region", "national")
+    pg.select_option("#sel-cat", "services-financial-insurance")
+    pg.wait_for_timeout(700)
+    out["insurance_q"] = pg.locator(".report-q").inner_text()
+    out["insurance_verify_links"] = pg.locator(".action-bar .verify-link").all_inner_texts()
+    out["insurance_receipt"] = pg.locator(".receipt").inner_text()[:260]
+    pg.locator(".action-bar").first.scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.screenshot(path="scratch/qa_insurance_action.png")
+
+    # ---------- 5) 팩트체크 요약 복사 ----------
+    pg.locator(".action-bar [data-act=copy]").first.click()
+    pg.wait_for_timeout(400)
+    out["toast_after_copy"] = pg.locator("#toast").inner_text() if pg.locator("#toast").count() else ""
+    try:
+        clip = pg.evaluate("navigator.clipboard.readText()")
+        out["clipboard_head"] = clip[:120]
+    except Exception as e:
+        out["clipboard_head"] = "read-failed:" + str(e)[:80]
+
+    # ---------- 6) 실시간 패널: 키 없이 실패 안내 + 스냅샷 폴백 ----------
+    pg.locator("#live-panel").scroll_into_view_if_needed()
+    pg.locator("#live-run").click()
+    pg.wait_for_timeout(2500)
+    out["live_nokey_status"] = pg.locator("#live-status").inner_text()[:300]
+    out["live_nokey_status_class"] = pg.locator("#live-status").get_attribute("class")
+    out["live_nokey_report_still"] = pg.locator(".report-q").inner_text()
+    pg.screenshot(path="scratch/qa_live_nokey_error.png")
+
+    # ---------- 7) 없는 지역 조합 안내 ----------
+    pg.select_option("#sel-cat", "services-legal-realestate")
+    pg.wait_for_timeout(600)
+    out["missing_combo_or_q"] = pg.locator("#report-body").inner_text()[:120]
+    out["desktop_errors"] = list(errs)
+    ctx.close()
+
+    # ---------- 8) 실시간 API v2 성공 경로(키 있을 때, 웹 보안 비활성 브라우저로 CORS 없이 검증) ----------
+    key = os.environ.get("GENRANK_API_KEY", "").strip()
+    if key:
+        b2 = p.chromium.launch(args=["--disable-web-security", "--disable-features=IsolateOrigins,site-per-process"])
+        ctx2, pg2, errs2 = new_desktop(b2)
+        pg2.add_init_script("try{sessionStorage.setItem('genrank_api_key', %s);}catch(e){}" % json.dumps(key))
+        pg2.goto(BASE + "/index.html", wait_until="networkidle")
+        pg2.wait_for_timeout(400)
+        out["live_key_input_filled"] = pg2.evaluate("(document.getElementById('live-key')||{}).value ? document.getElementById('live-key').value.length : 0")
+        pg2.locator("#live-panel").scroll_into_view_if_needed()
+        pg2.locator("#live-run").click()
+        pg2.wait_for_timeout(4500)
+        out["live_success_status"] = pg2.locator("#live-status").inner_text()[:400]
+        out["live_success_class"] = pg2.locator("#live-status").get_attribute("class")
+        out["live_banner"] = pg2.locator(".live-banner").inner_text()[:300] if pg2.locator(".live-banner").count() else ""
+        out["live_summary_after"] = pg2.locator(".big-figure").first.inner_text()
+        pg2.locator(".live-banner").scroll_into_view_if_needed(); pg2.wait_for_timeout(200)
+        pg2.screenshot(path="scratch/qa_live_success.png")
+
+        pg2.locator("[data-live=rankings]").click(); pg2.wait_for_timeout(2500)
+        out["live_rankings_status"] = pg2.locator("#live-status").inner_text()[:160]
+        out["live_rankings_result"] = pg2.locator("#live-result").inner_text()[:200]
+        pg2.locator("#live-result").scroll_into_view_if_needed(); pg2.wait_for_timeout(200)
+        pg2.screenshot(path="scratch/qa_live_rankings.png")
+
+        pg2.locator("[data-live=models]").click(); pg2.wait_for_timeout(2500)
+        out["live_models_status"] = pg2.locator("#live-status").inner_text()[:160]
+        out["live_models_result"] = pg2.locator("#live-result").inner_text()[:200]
+
+        pg2.locator("[data-live=regions]").click(); pg2.wait_for_timeout(2500)
+        out["live_regions_status"] = pg2.locator("#live-status").inner_text()[:160]
+        out["live_regions_result"] = pg2.locator("#live-result").inner_text()[:200]
+
+        # 스냅샷으로 되돌리기
+        pg2.locator(".live-banner [data-act=restore]").click(); pg2.wait_for_timeout(600)
+        out["restored_banner_gone"] = pg2.locator(".live-banner").count() == 0
+        out["restored_status"] = pg2.locator("#live-status").inner_text()[:120]
+
+        # 해시 live=1 자동 재조회 (새 페이지로 열어 initHome부터 실행)
+        pg3 = ctx2.new_page()
+        pg3.goto(BASE + "/index.html#cat=services-health-dental&region=national&q=health-dental-best-wisdom-tooth&live=1", wait_until="load")
+        pg3.wait_for_timeout(4500)
+        out["hash_live_auto_status"] = pg3.locator("#live-status").inner_text()[:200]
+        out["hash_live_banner"] = pg3.locator(".live-banner").count()
+        pg3.close()
+        out["live2_errors"] = list(errs2)
+        ctx2.close(); b2.close()
+    else:
+        out["live_key_test"] = "GENRANK_API_KEY 없음 — 성공 경로 생략"
+
+    # ---------- 9) 단독 질문 페이지 · 분야 · 지역 페이지 ----------
+    ctx3, pg3, errs3 = new_desktop(b)
+    pg3.goto(BASE + "/q/health-dental-best-wisdom-ttooth/index.html", wait_until="domcontentloaded") if False else None
+    pg3.goto(BASE + "/q/health-dental-best-wisdom-tooth/index.html", wait_until="networkidle")
+    out["q_action_bar"] = pg3.locator(".action-bar").count()
+    out["q_receipt"] = pg3.locator(".receipt").count()
+    out["q_live_btn_href"] = pg3.locator(".action-bar [data-act=live-link]").get_attribute("href")
+    pg3.locator(".action-bar [data-act=save]").click(); pg3.wait_for_timeout(500)
+    out["q_save_toast"] = pg3.locator("#toast").inner_text() if pg3.locator("#toast").count() else ""
+    out["q_save_storage"] = pg3.evaluate("JSON.parse(localStorage.getItem('genrank_gamham_v1')||'[]').length")
+    pg3.locator(".action-bar").scroll_into_view_if_needed(); pg3.wait_for_timeout(200)
+    pg3.screenshot(path="scratch/qa_question_page_action.png")
+
+    pg3.goto(BASE + "/c/services-health-dental/index.html", wait_until="networkidle")
+    out["c_verify_panel"] = pg3.locator(".verify-panel").count()
+    out["c_genrank_links"] = pg3.locator('a[href^="https://www.genrank.com"]').count()
+    pg3.goto(BASE + "/r/cheonan/index.html", wait_until="networkidle")
+    out["r_verify_panel"] = pg3.locator(".verify-panel").count()
+    out["r_genrank_region_link"] = pg3.locator('a[href="https://www.genrank.com/ko-kr/r/cheonan"]').count()
+    out["r_genrank_cat_region_links"] = pg3.locator('a[href^="https://www.genrank.com/ko-kr/c/"][href$="/r/cheonan"]').count()
+    pg3.goto(BASE + "/regions/index.html", wait_until="networkidle")
+    out["regions_genrank_links"] = pg3.locator('a[href^="https://www.genrank.com/ko-kr/r/"]').count()
+    out["about_genrank_sections"] = pg3.evaluate("document.querySelector('main').innerText.includes('실시간 API v2 재조회') && document.querySelector('main').innerText.includes('genrank_api.py')")
+    out["static_errors"] = list(errs3)
+    ctx3.close()
+
+    # ---------- 10) 모바일 ----------
+    mctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
+    m = mctx.new_page()
+    merrs = []
+    m.on("pageerror", lambda e: merrs.append(str(e)))
+    m.goto(BASE + "/index.html", wait_until="networkidle"); m.wait_for_timeout(300)
     m.screenshot(path="preview_mobile.png")
     out["mobile_scroll_w"] = m.evaluate("document.documentElement.scrollWidth")
     out["mobile_client_w"] = m.evaluate("document.documentElement.clientWidth")
-    m.locator("#desk").scroll_into_view_if_needed()
-    m.wait_for_timeout(300)
-    m.screenshot(path="scratch/qa_mobile_desk.png")
-    m.close()
-
-    # QA other pages
-    pg = b.new_page(viewport={"width": 1440, "height": 1000})
-    for path, name in [("/c/services-health-dental/index.html", "qa_category.png"), ("/q/services-health-dental--cheonan/index.html", "qa_question.png"), ("/r/cheonan/index.html", "qa_region.png"), ("/about/index.html", "qa_about.png"), ("/c/services-health-dental/index.html#", "qa_category_top.png")]:
-        pg.goto(BASE + path, wait_until="networkidle")
-        pg.screenshot(path="scratch/" + name)
-    pg.close()
+    out["mobile_gamham"] = m.locator("#gamham").is_visible()
+    m.locator(".action-bar").first.scroll_into_view_if_needed(); m.wait_for_timeout(200)
+    m.screenshot(path="scratch/qa_mobile_action_bar.png")
+    m.locator(".receipt").first.scroll_into_view_if_needed(); m.wait_for_timeout(200)
+    m.screenshot(path="scratch/qa_mobile_receipt.png")
+    m.locator("#live-panel").scroll_into_view_if_needed(); m.wait_for_timeout(200)
+    m.screenshot(path="scratch/qa_mobile_live_panel.png")
+    sw = m.evaluate("document.documentElement.scrollWidth"); cw = m.evaluate("document.documentElement.clientWidth")
+    out["mobile_scroll_w_after_scroll"] = [sw, cw]
+    out["mobile_errors"] = merrs
+    mctx.close()
     b.close()
+
 print(json.dumps(out, ensure_ascii=False, indent=1))

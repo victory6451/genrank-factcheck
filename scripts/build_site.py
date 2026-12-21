@@ -110,6 +110,93 @@ def legend(buckets, total, short=False):
     return h + "</ul>"
 
 
+# ------------------------------------------------------------------ 공신력 교차 확인 링크(분야별 공식 기관)
+# 액션 바 ①과 분야·지역 페이지에서 쓰는 실제 공식 기관 주소입니다.
+VERIFY_LINKS = {
+    "services-health-dental": [
+        ("건강보험심사평가원 병원·약국 찾기", "https://www.hira.or.kr/ra/hosp/getHealthMap.do?WT.gnb=&pgmid=HIRAA030002010000", "진료과목·전문의·기관 정보"),
+        ("병원평가통합포털", "https://ap.hira.or.kr/main", "요양급여 적정성 평가 등급"),
+    ],
+    "services-health-dermatology": [
+        ("건강보험심사평가원 병원·약국 찾기", "https://www.hira.or.kr/ra/hosp/getHealthMap.do?WT.gnb=&pgmid=HIRAA030002010000", "진료과목·전문의·기관 정보"),
+        ("병원평가통합포털", "https://ap.hira.or.kr/main", "요양급여 적정성 평가 등급"),
+    ],
+    "services-health-orthopedics": [
+        ("건강보험심사평가원 병원·약국 찾기", "https://www.hira.or.kr/ra/hosp/getHealthMap.do?WT.gnb=&pgmid=HIRAA030002010000", "진료과목·전문의·기관 정보"),
+        ("병원평가통합포털", "https://ap.hira.or.kr/main", "요양급여 적정성 평가 등급"),
+    ],
+    "services-health-oriental": [
+        ("건강보험심사평가원 병원·약국 찾기", "https://www.hira.or.kr/ra/hosp/getHealthMap.do?WT.gnb=&pgmid=HIRAA030002010000", "진료과목·전문의·기관 정보"),
+        ("병원평가통합포털", "https://ap.hira.or.kr/main", "요양급여 적정성 평가 등급"),
+    ],
+    "services-legal-personal-injury": [
+        ("대한변호사협회 변호사 검색", "https://www.koreanbar.or.kr/pages/search/search.asp", "성명·전문분야·사무소 확인"),
+        ("대한법률구조공단", "https://www.klac.or.kr/main.do", "무료 법률상담 132·상담 예약"),
+    ],
+    "services-legal-realestate": [
+        ("대한변호사협회 변호사 검색", "https://www.koreanbar.or.kr/pages/search/search.asp", "성명·전문분야·사무소 확인"),
+        ("대한법률구조공단", "https://www.klac.or.kr/main.do", "주택·상가건물 임대차 분쟁조정"),
+    ],
+    "services-professional-labor": [
+        ("한국공인노무사회 공인노무사 찾기", "https://www.kcplaa.or.kr/labor/search", "공인노무사 사무소 확인"),
+        ("고용노동부", "https://www.moel.go.kr", "노동관계 법령·상담 안내"),
+    ],
+    "services-financial-insurance": [
+        ("금융감독원 파인(FINE)", "https://fine.fss.or.kr", "제도권 금융회사·보험상품 공시"),
+        ("금융상품 한눈에", "https://finlife.fss.or.kr/finlife/main/main.do", "보험·예적금 상품 비교공시"),
+        ("한국소비자원", "https://www.kca.go.kr", "소비자 상담·피해구제"),
+    ],
+    "services-financial-loans": [
+        ("금융감독원 파인(FINE)", "https://fine.fss.or.kr", "등록대부업체·제도권 금융회사 조회"),
+        ("금융상품 한눈에", "https://finlife.fss.or.kr/finlife/main/main.do", "대출 상품 비교공시"),
+        ("한국소비자원", "https://www.kca.go.kr", "소비자 상담·피해구제"),
+    ],
+    "services-education-math": [
+        ("나이스 학원서비스 (학원·교습소 정보)", "https://hakwon.neis.go.kr", "등록 교습비·강사 명단·정원 조회"),
+    ],
+    "services-education-english": [
+        ("나이스 학원서비스 (학원·교습소 정보)", "https://hakwon.neis.go.kr", "등록 교습비·강사 명단·정원 조회"),
+    ],
+    "services-realestate-agents": [
+        ("한국공인중개사협회 개업 중개사무소 검색", "https://www.kar.or.kr", "등록 중개사무소·대표자 확인"),
+        ("LH 씨리얼 부동산중개업 조회", "https://seereal.lh.or.kr", "부동산중개업 등록 정보"),
+    ],
+}
+DEFAULT_VERIFY = [
+    ("건강보험심사평가원 병원·약국 찾기", "https://www.hira.or.kr/ra/hosp/getHealthMap.do?WT.gnb=&pgmid=HIRAA030002010000", "공공기관 공식 정보 확인"),
+    ("한국소비자원", "https://www.kca.go.kr", "소비자 상담·피해구제"),
+]
+
+
+def verify_links(cat_key):
+    return [{"label": l, "url": u, "desc": d} for (l, u, d) in VERIFY_LINKS.get(cat_key, DEFAULT_VERIFY)]
+
+
+def render_verify_panel(cat_pairs, heading="공신력 교차 확인"):
+    """분야·지역 페이지용: 분야별 공식 기관 링크 패널(중복 제거)."""
+    seen = set()
+    rows = []
+    for cat_key, cat_name in cat_pairs:
+        for l in verify_links(cat_key):
+            if l["url"] in seen:
+                continue
+            seen.add(l["url"])
+            rows.append(f'<li><a href="{esc(l["url"])}" target="_blank" rel="noopener">{esc(l["label"])} <span class="ext" aria-hidden="true">↗</span></a>'
+                        f'<span class="verify-desc">{esc(l["desc"])} · {esc(cat_name)}</span></li>')
+    if not rows:
+        return ""
+    return (f'<div class="panel verify-panel"><h3 class="sec-title"><span class="sec-en">CROSS-CHECK</span>{esc(heading)}</h3>'
+            f'<p class="note">AI가 민 곳을 그대로 믿기 전에, 아래 공식 기관에서 직접 확인해 보세요.</p>'
+            f'<ul class="verify-list">' + "".join(rows) + '</ul></div>')
+
+
+def next_week_start(week):
+    try:
+        return (datetime.date.fromisoformat(week) + datetime.timedelta(days=7)).isoformat()
+    except Exception:
+        return ""
+
+
 def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", extra_scripts=""):
     meta = S["meta"]
     base = meta["site_url"]
@@ -162,7 +249,8 @@ def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", 
         f'<meta name="twitter:image" content="{esc(og)}">\n'
         f'<link rel="stylesheet" href="{rel}assets/style.css">\n'
         '</head>\n<body>\n'
-        f'{top}\n{head}\n<main>\n{body}\n</main>\n{foot}\n{extra_scripts}\n</body>\n</html>\n'
+        f'{top}\n{head}\n<main>\n{body}\n</main>\n{foot}\n'
+        f'<script src="{rel}assets/app.js" defer></script>\n{extra_scripts}\n</body>\n</html>\n'
     )
 
 
@@ -214,8 +302,149 @@ def render_ai_card(r, i):
     return "".join(h)
 
 
+# ------------------------------------------------------------------ 지금 할 행동 액션 바
+# 브라우저(app.js)의 renderActionBar()와 같은 구조를 유지한다.
+def render_action_bar(S, q, root, standalone=False):
+    cat_key = q["category_key"]
+    cat_name = S["categories"][cat_key]["name"]
+    slug = q["slug"]
+    links = verify_links(cat_key)
+    vh = []
+    for l in links:
+        vh.append(f'<a class="verify-link" href="{esc(l["url"])}" target="_blank" rel="noopener">{esc(l["label"])} <span class="ext" aria-hidden="true">↗</span></a>'
+                  f'<span class="verify-desc">{esc(l["desc"])}</span>')
+    region = q.get("region_slug") or "national"
+    home_live = f'{root}index.html#cat={esc(cat_key)}&region={esc(region)}&q={esc(slug)}&live=1'
+    if standalone:
+        live_btn = (f'<a class="act-btn" href="{home_live}" data-act="live-link">GenRank API v2에 다시 묻기</a>')
+    else:
+        live_btn = '<button type="button" class="act-btn" data-act="live" data-slug="' + esc(slug) + '">GenRank API v2에 다시 묻기</button>'
+    return (
+        '<section class="action-bar" aria-label="지금 할 행동" data-action-bar>'
+        '<p class="action-kicker">판정을 읽고 나면 — 지금 할 행동</p>'
+        '<div class="action-grid">'
+        '<div class="action-cell action-verify">'
+        f'<p class="action-label"><span class="act-num">1</span>공신력 교차 확인 <span class="act-sub">{esc(cat_name)} 분야 공식 기관</span></p>'
+        f'<div class="verify-links">{"".join(vh)}</div>'
+        '</div>'
+        '<div class="action-cell">'
+        '<p class="action-label"><span class="act-num">2</span>실시간 API v2 재조회</p>'
+        f'{live_btn}'
+        '<p class="act-hint">지금 이 질문을 GenRank.com에 다시 물어 재분류</p>'
+        '</div>'
+        '<div class="action-cell">'
+        '<p class="action-label"><span class="act-num">3</span>다시 볼 질문</p>'
+        f'<button type="button" class="act-btn" data-act="save" data-slug="{esc(slug)}">내 감별함에 담기</button>'
+        '<p class="act-hint">저장하고 일요일 새 측정 주에 변화 확인</p>'
+        '</div>'
+        '<div class="action-cell">'
+        '<p class="action-label"><span class="act-num">4</span>공유하기</p>'
+        f'<button type="button" class="act-btn" data-act="copy" data-slug="{esc(slug)}">팩트체크 요약 복사</button>'
+        '<p class="act-hint">판정·비율·출처를 공유용 텍스트로 복사</p>'
+        '</div>'
+        '</div></section>'
+    )
+
+
+# ------------------------------------------------------------------ AI 추천 영수증(근거 대조 영수증)
+# 브라우저(app.js)의 receiptModel()/renderReceipt()와 같은 구조를 유지한다.
+def receipt_model(q):
+    s = q["summary"]
+    rows = []
+    backed = 0
+    named = 0
+    for r in q["responses"]:
+        if r.get("status") != "ok":
+            continue
+        top3 = r.get("top3") or []
+        if not top3:
+            continue
+        named += 1
+        has_pub = (r.get("bucket_counts") or {}).get("public", 0) > 0
+        if has_pub:
+            backed += 1
+        rows.append({"model": r["ko"], "top1": top3[0], "has_public": has_pub, "n_citations": r.get("n_citations", 0)})
+    jac = s.get("agreement_jaccard")
+    if jac is None:
+        agr = {"key": "none", "label": "비교 불가", "text": "1순위를 지명한 AI가 2곳 미만입니다."}
+    elif jac < 10:
+        agr = {"key": "bad", "label": "AI끼리 말 다름 경보",
+               "text": f"합의도 {jac}% — 1순위가 서로 다른 {s['distinct_top1']}가지. AI들이 서로 다른 곳을 1순위로 꼽았습니다."}
+    elif jac < 30:
+        agr = {"key": "warn", "label": "의견 갈림 주의",
+               "text": f"합의도 {jac}% — 1순위가 서로 다른 {s['distinct_top1']}가지. AI마다 추천이 꽤 다릅니다."}
+    else:
+        agr = {"key": "good", "label": "대체로 일치",
+               "text": f"합의도 {jac}% — AI들이 비슷한 곳을 꼽았습니다."}
+    return {"rows": rows, "backed": backed, "named": named, "agreement": agr,
+            "total": s["total_citations"], "public_n": s["buckets"].get("public", 0),
+            "official_share": s["official_share"], "commercial_share": s["commercial_share"],
+            "community_share": s["community_share"], "platform_share": s["platform_share"],
+            "own_share": s["own_share"], "naver_share": s["naver_share"],
+            "top_domain": s.get("top_domain"), "top_domain_share": s.get("top_domain_share"),
+            "distinct_top1": s["distinct_top1"], "jac": jac,
+            "consensus": s.get("consensus_entity"), "consensus_models": s.get("consensus_models")}
+
+
+def render_receipt(q, meta):
+    rm = receipt_model(q)
+    s = q["summary"]
+    rows = []
+    for r in rm["rows"]:
+        flag = ('<span class="rt-flag ok">공공·공식 인용 있음</span>' if r["has_public"]
+                else '<span class="rt-flag no">공공·공식 인용 0건</span>')
+        rows.append(f'<li><span class="rt-model">{esc(r["model"])}</span><span class="rt-name">{esc(r["top1"])}</span>{flag}</li>')
+    rows_html = "".join(rows) if rows else '<li class="receipt-note">1순위 지명 없음</li>'
+    if rm["named"] and rm["backed"] == 0:
+        warn = (f'<p class="receipt-warn"><strong>경고</strong> AI {rm["named"]}곳이 1순위로 민 {rm["named"]}곳 모두, '
+                '그 답변의 인용 출처에 공공·공식기관이 단 1건도 없습니다.</p>')
+    elif rm["named"]:
+        warn = (f'<p class="receipt-ok">AI {rm["named"]}곳이 1순위로 민 곳 중 공공·공식기관 인용이 1건 이상 있는 곳은 '
+                f'<strong>{rm["backed"]}곳</strong>입니다.</p>')
+    else:
+        warn = '<p class="receipt-note">이 질문에는 AI가 1순위로 지명한 곳이 없습니다.</p>'
+    agr = rm["agreement"]
+    topdom = (f'{esc(rm["top_domain"])} {rm["top_domain_share"]}%' if rm.get("top_domain") else "—")
+    return (
+        '<section class="receipt" aria-label="AI 추천 영수증 (근거 대조 영수증)">'
+        '<div class="receipt-paper">'
+        '<header class="receipt-head"><div>'
+        '<p class="kicker">AI 추천 영수증 · 근거 대조 영수증</p>'
+        f'<h3 class="receipt-title">“{esc(q["text"])}”</h3>'
+        f'<p class="receipt-no">NO. {esc(q["week_start"])} · {esc(q["slug"])}</p>'
+        '</div></header>'
+        '<div class="receipt-block">'
+        '<p class="receipt-label"><span>1</span>AI가 1순위로 민 곳 vs 실제 공공·공식 인용</p>'
+        f'<ul class="receipt-top1">{rows_html}</ul>'
+        f'{warn}'
+        '</div>'
+        '<div class="receipt-block">'
+        '<p class="receipt-label"><span>2</span>AI끼리 말 다름 경보</p>'
+        f'<p class="receipt-agree"><span class="receipt-stamp stamp-{agr["key"]}">{esc(agr["label"])}</span>'
+        f'<span class="receipt-agree-text">{esc(agr["text"])}</span></p>'
+        '<p class="receipt-note">'
+        f'1순위가 서로 다른 수 {rm["distinct_top1"]}곳 · 가장 많이 꼽은 곳 '
+        + (f'{esc(rm["consensus"])} (지명한 AI {s["named_models"]}곳 중 {rm["consensus_models"]}곳)' if rm.get("consensus") else '없음')
+        + '</p>'
+        '</div>'
+        '<div class="receipt-block">'
+        '<p class="receipt-label"><span>3</span>광고성 도메인 점유율 게이지</p>'
+        f'<p class="receipt-big"><span class="num">{rm["commercial_share"]}%</span> <span class="receipt-big-sub">가 광고·블로그(커뮤니티·상업·중개·자사)</span></p>'
+        + stackbar(s["buckets"], s["total_citations"], "gauge-lg") +
+        '<p class="receipt-note">'
+        f'커뮤니티·블로그 {rm["community_share"]}% · 상업·중개 {rm["platform_share"]}% · 자사 홈페이지 {rm["own_share"]}% · '
+        f'네이버 계열 {rm["naver_share"]}% · 최다 도메인 {topdom}</p>'
+        '</div>'
+        '<footer class="receipt-foot">'
+        f'<span>총 인용 {rm["total"]}건 · 공공·공식 {rm["public_n"]}건({rm["official_share"]}%)</span>'
+        f'<span>출처: GenRank.com · 측정 주 {esc(q["week_start"])} · AI 추천 결과는 품질·판매 순위가 아닙니다</span>'
+        '</footer>'
+        '</div></section>'
+    )
+
+
 # ------------------------------------------------------------------ 리포트 본문(정적)
-def render_report(S, q, root, standalone=False):
+def render_report(S, q, root, standalone=False, live=None):
     meta = S["meta"]
     s = q["summary"]
     cat = S["categories"][q["category_key"]]
@@ -259,6 +488,10 @@ def render_report(S, q, root, standalone=False):
              f'<div><dt>네이버 계열 점유</dt><dd>{pctl(s["naver_share"])}</dd></div>'
              '</dl></div>')
     h.append('</section>')
+
+    # 지금 할 행동 액션 바 → AI 추천 영수증
+    h.append(render_action_bar(S, q, root, standalone=standalone))
+    h.append(render_receipt(q, meta))
 
     # AI 6곳 비교 카드
     h.append('<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>')
@@ -332,25 +565,66 @@ def build_home(S):
     rrows = []
     for k, r in regs.items():
         s = r["summary"]
-        rrows.append(f'<li><a href="r/{esc(k)}/index.html">{esc(r["label_full"])}</a> — 지역 질문 {s["n_questions"]}개 · 인용 {s["total_citations"]}건 · 공공·공식 {s["official_share"]}% 대 상업·블로그 {s["commercial_share"]}%</li>')
+        rrows.append(f'<li><a href="r/{esc(k)}/index.html">{esc(r["label_full"])}</a> — 지역 질문 {s["n_questions"]}개 · 인용 {s["total_citations"]}건 · 공공·공식 {s["official_share"]}% 대 상업·블로그 {s["commercial_share"]}% · '
+                     f'<a href="https://www.genrank.com/ko-kr/r/{esc(k)}" target="_blank" rel="noopener">GenRank.com {esc(r["label_full"])} 원본</a></li>')
     region_list = '<div class="panel"><ul class="col-list">' + "".join(rrows) + '<li><a href="regions/index.html">지역별 리포트 전체 보기</a></li></ul></div>'
+
+    # 여는 순간 시나리오 칩(설명 없이 바로 쓰는 진입점)
+    scenario_defs = [
+        ("사랑니 발치 치과, 예약 전", "services-health-dental", "national", "health-dental-best-wisdom-tooth"),
+        ("보험 가입 직전", "services-financial-insurance", "national", None),
+        ("수학학원 등록 전", "services-education-math", "national", None),
+        ("교통사고 변호사 선임 전", "services-legal-personal-injury", "national", None),
+        ("천안 치과 예약 전", "services-health-dental", "cheonan", None),
+    ]
+    chips = []
+    for label, ck, rg, qs in scenario_defs:
+        if rg != "national":
+            m = regs.get(rg, {}).get("categories", {}).get(ck)
+            if not (m and m.get("available")):
+                continue
+            qs = qs or m["slug"]
+        else:
+            qs = qs or (cats[ck]["question_slugs"][0] if cats[ck]["question_slugs"] else None)
+        if not qs or qs not in S["questions"]:
+            continue
+        chips.append(f'<button type="button" class="scenario-chip" data-cat="{esc(ck)}" data-region="{esc(rg)}" data-q="{esc(qs)}">{esc(label)}</button>')
+    scenarios_html = ('<div class="scenario-row" role="group" aria-label="바로 감별해 볼 상황"><span class="scenario-label">지금 바로</span>' + "".join(chips) + '</div>')
+
+    wk_next = next_week_start(meta["week_start"])
 
     body = f'''
 <div class="wrap">
   <section class="hero">
     <div class="hero-main">
-      <p class="eyebrow">이번 주의 문제 · 측정 주 {esc(meta["week_start"])} 시작</p>
-      <h1 class="hero-title lede">AI가 추천한 병원·변호사·학원·보험,<br>그 근거는 <span class="hl-good">공식 자료</span>일까 <span class="hl-bad">광고·블로그</span>일까?</h1>
-      <p class="hero-sub">GenRank.com이 AI 6곳에 실제로 던진 질문과 받은 답변을 바탕으로, 답변에 붙은 인용 URL {ov["total_citations"]:,}건을 여섯 가지 출처 성격으로 분류했습니다.</p>
+      <p class="eyebrow">이번 주의 문제 · 측정 주 {esc(meta["week_start"])} 시작 · 병원 예약·보험 가입·학원 등록 직전에 여는 화면</p>
+      <h1 class="hero-title">병원 예약·보험 가입 직전, AI가 추천해 준 곳이 <span class="hl-bad">광고</span>인지 <span class="hl-good">공식 근거</span>인지 10초 만에 가려내는 소비자용 팩트체크 데스크</h1>
+      <p class="hero-sub">AI가 추천한 병원·변호사·학원·보험, 그 근거는 공식 자료일까 광고·블로그일까? GenRank.com이 AI 6곳에 실제로 던진 질문과 받은 답변을 바탕으로 인용 URL {ov["total_citations"]:,}건을 여섯 가지 출처 성격으로 분류했습니다. 질문을 고르면 판정과 함께 <strong>AI 추천 영수증</strong>, <strong>지금 할 행동</strong>(공식 기관 교차 확인·실시간 API v2 재조회·감별함 저장)까지 한 화면에서 끝납니다.</p>
+      {scenarios_html}
       <p class="hero-meta">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · 분야 {ov["n_categories"]} · 질문 {ov["n_questions"]}개(전국 {ov["n_national"]}, 지역 {ov["n_regional"]}) · AI 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건 · <a href="about/index.html">방법론과 분류 기준</a></p>
     </div>
-    <div class="hero-panel">
-      <div class="signal-line">{signal_badge(vov)}
-        <span class="signal-caption">AI 6곳 추천 근거의 <strong>{ov["commercial_share"]}%</strong>가 상업·블로그</span>
+    <div class="hero-side">
+      <div class="hero-panel">
+        <div class="signal-line">{signal_badge(vov)}
+          <span class="signal-caption">AI 6곳 추천 근거의 <strong>{ov["commercial_share"]}%</strong>가 상업·블로그</span>
+        </div>
+        {stackbar(ov["buckets"], ov["total_citations"], "gauge-lg")}
+        {legend(ov["buckets"], ov["total_citations"], short=True)}
+        <p class="hero-foot">공공·공식기관 인용은 <strong>{ov["official_share"]}%</strong>({ov["buckets"]["public"]}건) · {ov["n_questions"]}개 질문 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건</p>
       </div>
-      {stackbar(ov["buckets"], ov["total_citations"], "gauge-lg")}
-      {legend(ov["buckets"], ov["total_citations"], short=True)}
-      <p class="hero-foot">공공·공식기관 인용은 <strong>{ov["official_share"]}%</strong>({ov["buckets"]["public"]}건) · {ov["n_questions"]}개 질문 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건</p>
+      <aside class="gamham" id="gamham" aria-labelledby="gamham-title">
+        <div class="gamham-head">
+          <div><p class="kicker">내 감별함 · 관심 질문 저장</p><h2 id="gamham-title">일요일에 다시 열어볼 질문</h2></div>
+          <span class="gamham-count" id="gamham-count">0개</span>
+        </div>
+        <p class="gamham-next" id="gamham-next">다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong> — GenRank.com은 일요일마다 새 주 측정을 시작합니다. 질문을 저장해 두면 그날 새 수치와 나란히 비교해 보여 드리고, 일정에도 넣어 드립니다.</p>
+        <ul class="gamham-list" id="gamham-list"><li class="gamham-empty">아직 담긴 질문이 없습니다. 아래 감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 저장한 질문의 공공·상업 비율과 측정 주가 여기에 쌓입니다.</li></ul>
+        <div class="gamham-actions">
+          <a class="btn btn-ghost btn-sm" id="gamham-cal" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=GenRank+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%EC%9E%AC%ED%99%95%EC%9D%B8&amp;dates={esc(wk_next.replace("-", ""))}T000000Z/{esc(wk_next.replace("-", ""))}T003000Z&amp;details=%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC+GenRank.com+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%ED%99%95%EC%9D%B8" target="_blank" rel="noopener">일요일 재확인 일정 넣기</a>
+          <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-json">JSON 내보내기</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-txt">텍스트 복사</button>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -364,8 +638,31 @@ def build_home(S):
       <div class="field"><label for="sel-region">지역</label><select id="sel-region">{reg_opts}</select></div>
       <div class="field"><label for="sel-q">질문</label><select id="sel-q">{q_opts}</select></div>
     </div>
-    <p class="desk-hint" id="desk-hint">선택을 바꾸면 신호등 판정(근거 충분 / 편향 주의 / 광고·블로그 의존), 출처 비율 게이지, AI 6곳 비교가 GenRank.com 실측 스냅샷으로 다시 계산됩니다. <noscript>자바스크립트가 꺼져 있으면 기본 선택(치과 · 전국)의 리포트만 보입니다. 다른 분야·질문은 각 단독 페이지에서 볼 수 있습니다.</noscript></p>
+    <p class="desk-hint" id="desk-hint">선택을 바꾸면 신호등 판정(근거 충분 / 편향 주의 / 광고·블로그 의존), 출처 비율 게이지, AI 추천 영수증, AI 6곳 비교가 GenRank.com 실측 스냅샷으로 다시 계산됩니다. <noscript>자바스크립트가 꺼져 있으면 기본 선택(치과 · 전국)의 리포트만 보입니다. 다른 분야·질문은 각 단독 페이지에서 볼 수 있습니다.</noscript></p>
     <div id="report-body">{default_report}</div>
+
+    <section class="live-panel" id="live-panel" aria-labelledby="live-title">
+      <div class="live-head">
+        <p class="eyebrow">GenRank.com API v2 · 실시간 재조회</p>
+        <h3 id="live-title">지금 이 질문을 GenRank.com API v2에 직접 다시 묻기</h3>
+        <p class="note">버튼을 누르면 이 브라우저가 <code>https://www.genrank.com/api/v2/questions/{{slug}}/results</code> 와 <code>/categories/{{key}}/rankings</code> · <code>/models</code> · <code>/methodology</code> · <code>/regions</code> 를 <code>fetch()</code>로 직접 호출해, 받은 응답과 인용 출처를 이 자리에서 바로 다시 분류합니다. API 키는 선택이며 브라우저 탭(sessionStorage)에만 머무르고 이 사이트 서버로는 전송하지 않습니다. 실패하면 이유를 알리고 저장된 스냅샷(측정 주 {esc(meta["week_start"])})으로 안전하게 폴백합니다.</p>
+      </div>
+      <div class="live-form">
+        <div class="field live-key-field">
+          <label for="live-key">GenRank API 키 (선택 · 이 탭에만 보관)</label>
+          <input id="live-key" type="password" autocomplete="off" spellcheck="false" placeholder="GENRANK_API_KEY 값 — 비워 두면 키 없이 호출합니다">
+        </div>
+        <div class="live-buttons">
+          <button type="button" class="btn btn-primary" data-live="question" id="live-run">질문·응답 재조회</button>
+          <button type="button" class="btn btn-ghost" data-live="rankings">분야 순위 재조회</button>
+          <button type="button" class="btn btn-ghost" data-live="models">패널·방법론 확인</button>
+          <button type="button" class="btn btn-ghost" data-live="regions">지역 목록 확인</button>
+          <button type="button" class="btn btn-quiet" id="live-forget">키 지우기</button>
+        </div>
+      </div>
+      <div id="live-status" class="live-status" role="status" aria-live="polite"></div>
+      <div id="live-result" class="live-result" hidden></div>
+    </section>
   </section>
 
   <section class="section" id="findings">
@@ -407,7 +704,7 @@ def build_home(S):
     desc = (f"AI가 추천한 병원·변호사·학원·보험의 근거를 GenRank.com 실측 데이터로 감별합니다. 측정 주 {meta['week_start']} 기준 분야 12·질문 {ov['n_questions']}·인용 {ov['total_citations']:,}건 — "
             f"공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}%, 네이버 계열 {ov['naver_share']}%.")
     html_out = base_page(S, title=title, desc=desc, canonical_path="index.html", og_rel="og/home.png", rel="", body=body,
-                         current="home", extra_scripts='<script src="assets/app.js" defer></script>')
+                         current="home")
     write("index.html", html_out)
 
 
@@ -500,7 +797,8 @@ def build_category(S, key):
     for rslug, r in S["regions"].items():
         m = r["categories"].get(key)
         if m and m.get("available"):
-            reg_links.append(f'<li><a href="{root}r/{esc(rslug)}/index.html">{esc(r["label_full"])}</a> — “{esc(m["text"])}” <a href="{root}q/{esc(m["slug"])}/index.html">질문 리포트</a></li>')
+            reg_links.append(f'<li><a href="{root}r/{esc(rslug)}/index.html">{esc(r["label_full"])}</a> — “{esc(m["text"])}” <a href="{root}q/{esc(m["slug"])}/index.html">질문 리포트</a> · '
+                             f'<a href="https://www.genrank.com/ko-kr/c/{esc(key)}/r/{esc(rslug)}" target="_blank" rel="noopener">GenRank 원문</a></li>')
     regs_html = ('<h3 class="sec-title"><span class="sec-en">BY REGION</span>이 분야의 지역 질문</h3><div class="panel"><ul class="col-list">' + "".join(reg_links) + '</ul></div>') if reg_links else ""
 
     sh = s["shares"]
@@ -534,6 +832,8 @@ def build_category(S, key):
       </dl>
     </div>
   </section>
+
+  {render_verify_panel([(key, c["name"])], c["name"] + " 분야 공신력 교차 확인")}
 
   <h3 class="sec-title"><span class="sec-en">EVIDENCE TRUST</span>질문별 근거 신뢰도와 합의도</h3>
   {qtable}
@@ -612,18 +912,22 @@ def build_region(S, rslug):
         if m and m.get("available"):
             q = S["questions"][m["slug"]]; qs = q["summary"]
             jac = "—" if qs["agreement_jaccard"] is None else f'{qs["agreement_jaccard"]}%'
-            rows.append(f'<tr><td><a href="{root}c/{esc(key)}/index.html">{esc(c["name"])}</a></td>'
+            rows.append(f'<tr><td><a href="{root}c/{esc(key)}/index.html">{esc(c["name"])}</a>'
+                        f'<span class="sub"><a href="https://www.genrank.com/ko-kr/c/{esc(key)}/r/{esc(rslug)}" target="_blank" rel="noopener">GenRank {esc(r["label_full"])} {esc(c["name"])} 원본 ↗</a></span></td>'
                         f'<td><a href="{root}q/{esc(q["slug"])}/index.html">“{esc(q["text"])}”</a></td>'
                         f'<td class="r">{qs["total_citations"]}</td>'
                         f'<td class="r {"ok" if qs["official_share"] >= 10 else "low" if qs["official_share"] == 0 else ""}">{qs["official_share"]}%</td>'
                         f'<td class="r">{qs["commercial_share"]}%</td><td class="r">{qs["naver_share"]}%</td><td class="r">{jac}</td>'
                         f'<td><a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank 원문</a></td></tr>')
         else:
-            rows.append(f'<tr><td><a href="{root}c/{esc(key)}/index.html">{esc(c["name"])}</a></td><td class="small">이 지역은 측정 문항 없음 — 전국 지수만 있음</td>'
+            rows.append(f'<tr><td><a href="{root}c/{esc(key)}/index.html">{esc(c["name"])}</a>'
+                        f'<span class="sub"><a href="https://www.genrank.com/ko-kr/c/{esc(key)}/r/{esc(rslug)}" target="_blank" rel="noopener">GenRank 원본 ↗</a></span></td><td class="small">이 지역은 측정 문항 없음 — 전국 지수만 있음</td>'
                         f'<td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td><a href="{root}c/{esc(key)}/index.html">전국 리포트</a></td></tr>')
     table = ('<div class="table-card"><div class="table-scroll"><table class="data-table"><thead><tr><th>분야</th><th>지역 질문</th><th class="r">인용</th><th class="r">공공·공식</th><th class="r">상업·블로그</th><th class="r">네이버 계열</th><th class="r">합의도</th><th>GenRank</th></tr></thead><tbody>'
              + "".join(rows) + "</tbody></table></div></div>")
-    others = "".join(f'<li><a href="{root}r/{esc(k)}/index.html">{esc(v_["label_full"])}</a> — 질문 {v_["summary"]["n_questions"]}개</li>' for k, v_ in S["regions"].items() if k != rslug)
+    others = "".join(f'<li><a href="{root}r/{esc(k)}/index.html">{esc(v_["label_full"])}</a> — 질문 {v_["summary"]["n_questions"]}개 · '
+                     f'<a href="https://www.genrank.com/ko-kr/r/{esc(k)}" target="_blank" rel="noopener">GenRank 원본</a></li>' for k, v_ in S["regions"].items() if k != rslug)
+    avail_pairs = [(key, c["name"]) for key, c in S["categories"].items() if r["categories"].get(key, {}).get("available")]
     sh = s["shares"]
     body = f'''
 <div class="wrap">
@@ -632,7 +936,7 @@ def build_region(S, rslug):
     <p class="kicker">지역 리포트 · {esc(r["label_long"])}</p>
     <h1>{esc(r["label_full"])} AI 추천 감별 리포트</h1>
     <p class="lede">{esc(r["label_full"])} 지역의 “{esc(r["label"])} OO 추천해 줘” 질문 {s["n_questions"]}개에 대한 AI 6곳의 답변과 인용 출처 {s["total_citations"]}건을 감별했습니다. 공공·공식 {s["official_share"]}%, 상업·블로그 {s["commercial_share"]}%입니다.</p>
-    <p class="meta-line">측정 주 <strong>{esc(week)}</strong> 시작 주 (KST) · 방법론 v{esc(meta["methodology_version"])} · 출처 <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com 지역 인덱스</a> · 지역 질문은 지역마다 따로 측정됩니다</p>
+    <p class="meta-line">측정 주 <strong>{esc(week)}</strong> 시작 주 (KST) · 방법론 v{esc(meta["methodology_version"])} · 출처 <a href="https://www.genrank.com/ko-kr/r/{esc(rslug)}" target="_blank" rel="noopener">GenRank.com {esc(r["label_full"])} 지역 페이지</a> · 지역 질문은 지역마다 따로 측정됩니다</p>
   </header>
 
   <section class="summary-card">
@@ -655,6 +959,8 @@ def build_region(S, rslug):
       </dl>
     </div>
   </section>
+
+  {render_verify_panel(avail_pairs, r["label_full"] + " 지역 공신력 교차 확인")}
 
   <h3 class="sec-title"><span class="sec-en">LOCAL QUESTIONS</span>{esc(r["label"])} 지역 질문별 감별 결과</h3>
   {table}
@@ -689,7 +995,8 @@ def build_regions_index(S):
         rows.append(f'<tr><td><a href="{root}r/{esc(k)}/index.html">{esc(r["label_full"])}</a></td><td>{esc(r["label_long"])}</td>'
                     f'<td class="r">{s["n_questions"]}</td><td class="r">{s["total_citations"]}</td>'
                     f'<td class="r {"ok" if s["official_share"] >= 5 else "low" if s["official_share"] == 0 else ""}">{s["official_share"]}%</td>'
-                    f'<td class="r">{s["commercial_share"]}%</td><td class="r">{s["naver_share"]}%</td><td><a href="{root}r/{esc(k)}/index.html">리포트</a></td></tr>')
+                    f'<td class="r">{s["commercial_share"]}%</td><td class="r">{s["naver_share"]}%</td><td><a href="{root}r/{esc(k)}/index.html">리포트</a> · '
+                    f'<a href="https://www.genrank.com/ko-kr/r/{esc(k)}" target="_blank" rel="noopener">GenRank 원본</a></td></tr>')
     table = ('<div class="table-card"><div class="table-scroll"><table class="data-table"><thead><tr><th>지역</th><th>범위</th><th class="r">질문</th><th class="r">인용</th><th class="r">공공·공식</th><th class="r">상업·블로그</th><th class="r">네이버 계열</th><th></th></tr></thead><tbody>'
              + "".join(rows) + "</tbody></table></div></div>")
     body = f'''
@@ -776,18 +1083,31 @@ def build_about(S):
 
   <h3 class="sec-title"><span class="sec-en">06 · AI TOOLS</span>AI 도구 사용 범위</h3>
   <div class="panel">
-  <p>수집 스크립트, 분류 규칙, 분석·정적 사이트 생성 코드, 화면 문구와 디자인 초안 작성에 <strong>Pickle</strong>(사용자의 AI 비서, Claude 계열 모델 기반)을 사용했습니다. 데이터 자체는 GenRank.com API v2 응답이며, 사이트의 모든 수치와 표는 스냅샷 JSON에서 스크립트로 계산해 정적 HTML에 넣었습니다. API 키는 저장소·화면·스냅샷 어디에도 기록하지 않았습니다. 생성 코드와 데이터는 프로젝트 저장소에서 그대로 확인할 수 있습니다.</p>
+  <p>수집 스크립트, 분류 규칙, 분석·정적 사이트 생성 코드, 화면 문구와 디자인 초안 작성에 <strong>Pickle</strong>(사용자의 AI 비서, Claude 계열 모델 기반)을 사용했습니다. 데이터 자체는 GenRank.com API v2 응답이며, 사이트의 정적 수치와 표는 스냅샷 JSON에서 스크립트로 계산해 정적 HTML에 넣었고, 첫 화면 감별 데스크는 브라우저에서 같은 지표를 다시 계산하며, ‘실시간 API v2 재조회’는 브라우저가 GenRank.com API v2를 직접 호출해 새 응답을 다시 분류합니다. API 키는 저장소·화면·스냅샷 어디에도 기록하지 않았습니다. 생성 코드와 데이터는 프로젝트 저장소에서 그대로 확인할 수 있습니다.</p>
   </div>
 
   <h3 class="sec-title"><span class="sec-en">07 · API ROUTES</span>사용한 GenRank API 경로</h3>
   <div class="panel">
   <ul class="col-list">
-    <li><code>GET /runs?language=ko</code>, <code>GET /runs?language=ko&amp;scope=regional</code> — 측정 주·실행 상태</li>
-    <li><code>GET /categories?language=ko</code> — 카테고리 목록</li>
-    <li><code>GET /categories/{{key}}/rankings</code>, <code>/history</code>, <code>/matrix</code>, <code>/citations</code>, <code>/questions</code> — 분야별 순위·이력·AI별 언급·인용·질문</li>
-    <li><code>GET /questions/{{slug}}/results?language=ko</code> — 질문별 AI 6곳 원문 답변·인용 URL·지명 엔티티</li>
+    <li><code>GET /questions/{{slug}}/results?language=ko</code> — 질문별 AI 6곳 원문 답변·인용 URL·지명 엔티티. 스냅샷 수집, 루트 <code>genrank_api.py</code>, 화면의 <strong>실시간 API v2 재조회</strong>(<code>web/app.js</code>의 <code>fetch()</code>)가 호출</li>
+    <li><code>GET /categories/{{key}}/rankings?language=ko</code> — 분야별 최신 주 순위·지난주 순위. 분야 페이지 순위표와 실시간 재조회</li>
+    <li><code>GET /categories/{{key}}/citations?language=ko</code> — 분야별 인용 도메인 집계</li>
+    <li><code>GET /categories/{{key}}/history</code>, <code>/matrix</code>, <code>/questions</code> — 순위 이력·AI별 언급 매트릭스·분야 질문 목록</li>
+    <li><code>GET /regions?language=ko</code>, <code>GET /models?language=ko</code>, <code>GET /methodology?language=ko</code> — 지역·AI 패널·방법론. 실시간 재조회 패널에서도 직접 호출</li>
+    <li><code>GET /runs?language=ko</code> · <code>GET /categories?language=ko</code> · <code>GET /sources?language=ko</code> — 스냅샷 수집(측정 주·분야 목록·전체 출처)</li>
     <li><code>GET /categories/{{key}}/questions?language=ko&amp;region_id={{id}}</code> — 지역 질문</li>
-    <li><code>GET /regions?language=ko</code>, <code>GET /models?language=ko</code>, <code>GET /methodology?language=ko</code>, <code>GET /sources?language=ko</code> — 지역·패널·방법론·전체 출처</li>
+  </ul>
+  <p class="note">직접 호출 파일: 저장소 루트 <code>genrank_api.py</code> (예: <code>python3 genrank_api.py question health-dental-best-wisdom-tooth</code>), 브라우저 코드 <code>web/app.js</code>, 수집기 <code>scripts/collect_snapshot.py</code>. 사용법은 저장소 루트 <code>API_USAGE.md</code>에 정리했습니다. 베이스 <code>https://www.genrank.com/api/v2</code>, 모든 요청에 <code>Authorization: Bearer $GENRANK_API_KEY</code> + <code>language=ko</code>.</p>
+  </div>
+
+  <h3 class="sec-title"><span class="sec-en">08 · DESK TOOLS</span>화면이 이어 주는 일 — 영수증·액션 바·감별함·실시간 재조회</h3>
+  <div class="panel">
+  <ul class="col-list">
+    <li><strong>AI 추천 영수증(근거 대조 영수증)</strong> — AI 6곳이 1순위로 민 곳 각각에 공공·공식 인용이 있는지 대조하고, 합의도에 따른 ‘AI끼리 말 다름’ 경보와 광고성 도메인(커뮤니티·상업·중개·자사) 점유율 게이지를 한 장에 담았습니다.</li>
+    <li><strong>지금 할 행동 액션 바</strong> — 판정 바로 아래에서 ① 분야별 공식 기관 교차 확인 링크(심평원 병원평가·금감원 파인·대한법률구조공단·대한변호사협회·한국공인노무사회·나이스 학원서비스·한국공인중개사협회 등), ② 실시간 API v2 재조회, ③ 내 감별함에 담기, ④ 팩트체크 요약 복사를 바로 할 수 있습니다.</li>
+    <li><strong>내 감별함</strong> — 관심 질문을 브라우저(localStorage)에 저장해 공공·상업 비율과 측정 주를 기록하고, 다음 측정 주(일요일 00:00 KST)에 새 수치와 나란히 비교합니다. JSON·텍스트 내보내기와 일요일 재확인 일정 링크를 함께 제공합니다.</li>
+    <li><strong>실시간 API v2 재조회</strong> — GenRank API 키(선택, 브라우저 탭의 sessionStorage에만 보관·서버 전송 없음)로 <code>fetch()</code> 호출을 시도하고, 성공하면 새 응답을 브라우저에서 6버킷으로 다시 분류해 스냅샷과의 차이를 보여 줍니다. 키 미입력·느린 응답(12초 타임아웃)·한도 초과(429)·서버 오류(5xx)·네트워크/CORS 오류에는 이유를 안내하고 저장된 스냅샷으로 안전하게 폴백합니다.</li>
+    <li><strong>데이터 파일 구조</strong> — 배포본 <code>assets/site-data.json</code>은 질문 요약·분류·지역 목록만 담은 경량 인덱스이고, 응답 원문은 <code>assets/q/{{slug}}.json</code>으로 질문별로 나눠 필요할 때 불러옵니다. 인용 도메인 6분류 사전은 <code>assets/domain_buckets.json</code>입니다.</li>
   </ul>
   </div>
 </div>
@@ -799,11 +1119,10 @@ def build_about(S):
 
 # ------------------------------------------------------------------ 정적 자원·기타
 def build_static(S):
-    # 자산 복사
+    # 자산 복사 (assets/site-data.json 인덱스와 assets/q/*.json은 build_static_assets_first 에서 이미 생성)
     os.makedirs(os.path.join(SITE, "assets"), exist_ok=True)
     shutil.copyfile(os.path.join(WEB, "style.css"), os.path.join(SITE, "assets", "style.css"))
     shutil.copyfile(os.path.join(WEB, "app.js"), os.path.join(SITE, "assets", "app.js"))
-    shutil.copyfile(os.path.join(ROOT, "data", "site-data.json"), os.path.join(SITE, "assets", "site-data.json"))
     # sitemap
     base = S["meta"]["site_url"]
     today = S["meta"]["collected_at"][:10]
@@ -859,10 +1178,36 @@ def main():
 
 
 def build_static_assets_first(S):
-    os.makedirs(os.path.join(SITE, "assets"), exist_ok=True)
+    os.makedirs(os.path.join(SITE, "assets", "q"), exist_ok=True)
     shutil.copyfile(os.path.join(WEB, "style.css"), os.path.join(SITE, "assets", "style.css"))
     shutil.copyfile(os.path.join(WEB, "app.js"), os.path.join(SITE, "assets", "app.js"))
-    shutil.copyfile(os.path.join(ROOT, "data", "site-data.json"), os.path.join(SITE, "assets", "site-data.json"))
+    # 도메인 6분류 사전(브라우저 실시간 재조회의 재분류용, 906개 도메인 ≈ 23KB)
+    db = os.path.join(ROOT, "data", "domain_buckets.json")
+    if not os.path.exists(db):
+        cls = json.load(open(os.path.join(ROOT, "data", "classification.json"), encoding="utf-8"))["domains"]
+        with open(db, "w", encoding="utf-8") as f:
+            json.dump({d: v["bucket"] for d, v in cls.items()}, f, ensure_ascii=False, separators=(",", ":"))
+    shutil.copyfile(db, os.path.join(SITE, "assets", "domain_buckets.json"))
+
+    # 브라우저(app.js)가 쓰는 메타: 분야별 공식 기관 링크·다음 측정 주
+    S["meta"]["verify_links"] = {k: verify_links(k) for k in S["categories"]}
+    S["meta"]["next_week_start"] = next_week_start(S["meta"]["week_start"])
+
+    # 경량 인덱스: site/assets/site-data.json (질문 요약·분류·지역만. 응답 원문은 assets/q/{slug}.json)
+    idx = {
+        "meta": S["meta"],
+        "categories": {k: {"name": c["name"], "question_slugs": c["question_slugs"]} for k, c in S["categories"].items()},
+        "regions": {k: {"label": r["label"], "label_full": r["label_full"], "label_long": r["label_long"],
+                        "categories": {ck: {"slug": m.get("slug"), "text": m.get("text"), "available": bool(m.get("available"))}
+                                       for ck, m in r["categories"].items()}}
+                    for k, r in S["regions"].items()},
+        "questions": {slug: {k: v for k, v in q.items() if k not in ("responses", "entities")} for slug, q in S["questions"].items()},
+    }
+    with open(os.path.join(SITE, "assets", "site-data.json"), "w", encoding="utf-8") as f:
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+    for slug, q in S["questions"].items():
+        with open(os.path.join(SITE, "assets", "q", slug + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"slug": slug, "responses": q["responses"]}, f, ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,19 @@
+# ---- 로컬 전용 대용량 데이터 (파이프라인이 재생성, main 커밋에서 제외) ----
 data/raw/
 data/_*
+data/snapshot.json
+data/site-data.json
+data/classification.json
+
+# ---- 빌드 산출물 (gh-pages 브랜치로 배포, main에는 소스만) ----
+site/
+
+# ---- 기타 로컬 파일 ----
 __pycache__/
 scratch/
 .DS_Store
 *.mp4
 preview_*.png
 *.pyc
+제출*.png
+제출결과_*.md
