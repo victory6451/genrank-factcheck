@@ -31,7 +31,7 @@ WEB = os.path.join(ROOT, "web")
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 # 정적 자원 캐시 버스트: HTML을 새로 받은 방문자가 예전 JS/CSS를 쓰지 않도록 버전을 붙인다
-ASSET_VER = "20261222a"
+ASSET_VER = "20261222b"
 
 # 신호등 판정 기준 (app.js의 verdict()와 동일하게 유지)
 VERDICT_GOOD = 20.0
