@@ -30,6 +30,8 @@ WEB = os.path.join(ROOT, "web")
 
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
+# 정적 자원 캐시 버스트: HTML을 새로 받은 방문자가 예전 JS/CSS를 쓰지 않도록 버전을 붙인다
+ASSET_VER = "20261222a"
 
 # 신호등 판정 기준 (app.js의 verdict()와 동일하게 유지)
 VERDICT_GOOD = 20.0
@@ -247,10 +249,10 @@ def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", 
         f'<meta name="twitter:title" content="{esc(title)}">\n'
         f'<meta name="twitter:description" content="{esc(desc)}">\n'
         f'<meta name="twitter:image" content="{esc(og)}">\n'
-        f'<link rel="stylesheet" href="{rel}assets/style.css">\n'
+        f'<link rel="stylesheet" href="{rel}assets/style.css?v={ASSET_VER}">\n'
         '</head>\n<body>\n'
         f'{top}\n{head}\n<main>\n{body}\n</main>\n{foot}\n'
-        f'<script src="{rel}assets/app.js" defer></script>\n{extra_scripts}\n</body>\n</html>\n'
+        f'<script src="{rel}assets/app.js?v={ASSET_VER}" defer></script>\n{extra_scripts}\n</body>\n</html>\n'
     )
 
 
