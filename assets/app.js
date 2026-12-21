@@ -10,6 +10,7 @@
   "use strict";
 
   var API_BASE = "https://www.genrank.com/api/v2";
+  var DATA_VER = "20261222b";
   var STORE_GAMHAM = "genrank_gamham_v1";
   var SESSION_KEY = "genrank_api_key";
   var LIVE_TIMEOUT_MS = 12000;
@@ -140,7 +141,7 @@
   // ------------------------------------------------------------------ 데이터 로드
   function ensureData() {
     if (DATA) return Promise.resolve(DATA);
-    return fetch(ROOT + "assets/site-data.json").then(function (r) {
+    return fetch(ROOT + "assets/site-data.json?v=" + DATA_VER).then(function (r) {
       if (!r.ok) throw new Error("site-data HTTP " + r.status);
       return r.json();
     }).then(function (j) { DATA = j; return DATA; });
@@ -152,12 +153,12 @@
   }
   function loadDomainBuckets() {
     if (BUCKETS) return Promise.resolve(BUCKETS);
-    return fetch(ROOT + "assets/domain_buckets.json").then(function (r) { return r.ok ? r.json() : {}; })
+    return fetch(ROOT + "assets/domain_buckets.json?v=" + DATA_VER).then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (j) { BUCKETS = j || {}; return BUCKETS; }).catch(function () { BUCKETS = {}; return BUCKETS; });
   }
   function loadResponses(slug) {
     if (Q_CACHE[slug]) return Promise.resolve(Q_CACHE[slug]);
-    return fetch(ROOT + "assets/q/" + encodeURIComponent(slug) + ".json").then(function (r) {
+    return fetch(ROOT + "assets/q/" + encodeURIComponent(slug) + ".json?v=" + DATA_VER).then(function (r) {
       if (!r.ok) throw new Error("question HTTP " + r.status);
       return r.json();
     }).then(function (j) { Q_CACHE[slug] = (j && j.responses) || []; return Q_CACHE[slug]; });
