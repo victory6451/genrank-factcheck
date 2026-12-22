@@ -37,33 +37,30 @@ with sync_playwright() as p:
             return {
                 title: document.title, h1: q('h1'),
                 desc: (document.querySelector('meta[name=description]')||{}).content || '',
+                canonical: (document.querySelector('link[rel=canonical]')||{}).href || '',
                 og: (document.querySelector('meta[property="og:image"]')||{}).content || '',
                 bodyLen: document.body.innerText.length,
                 sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
                 actionBar: q('.action-bar'), receipt: q('.receipt'), verifyLink: q('.verify-link'),
-                verifyPanel: q('.verify-panel'), livePanel: q('#live-panel'), gamham: q('#gamham'),
+                verifyPanel: q('.verify-panel'), livePanel: q('#live-panel'), liveSlow: q('#live-slow'), gamham: q('#gamham'),
                 scenario: q('.scenario-chip'), genrankLinks: q('a[href^="https://www.genrank.com"]'),
+                srcInline: q('.src-inline'), srcLink: q('.src-link'),
                 auditInput: q('#audit-input'), auditRun: q('#audit-run'), cross: q('#cross'), timeline: q('#timeline'),
                 weekBanner: q('#week-banner'), qcross: q('.qcross'),
                 reprompt: q('#reprompt'), rpCard: q('#reprompt .rp-card'), rpCopy: q('#reprompt [data-copy-el]'),
                 checkcard: q('#checkcard'), ccCanvas: q('.cc-canvas'), ccReady: (document.querySelector('.cc-canvas')||{}).getAttribute ? (document.querySelector('.cc-canvas')||{}).getAttribute('data-ready') : null,
                 simulator: q('#simulator'), simToggle: q('[data-sim-filter]'), simResult: q('#sim-result'),
                 emptyState: q('.empty-state'),
-                court: q('#court'), courtH1: q('h1.court-title'), caseChip: q('.case-chip'),
-                caseOpts: q('#case-select option'), courtStart: q('#court-start'),
-                witnessCard: q('.witness-card'), witnessGenrank: q('.witness-card a[href^="https://www.genrank.com"]'),
-                evidenceBtn: q('.evidence-btn'), evidenceCard: q('.evidence-card'), verdictBtn: q('.verdict-btn'),
-                verdictCanvas: q('#verdict-canvas'), verdictRecord: q('#verdict-record'), courtStamp: q('#court-stamp'),
-                courtSlow: q('#court-slow'), courtError: q('#court-error'), liveSlow: q('#live-slow'),
-                dockSrc: q('#dock-src[href^="https://www.genrank.com"]'),
                 attribution: document.body.innerText.includes('출처: GenRank.com'),
                 apiRouteLink: q('a[href="services-health-dental/index.html"]') >= 0,
                 hrefs: Array.from(document.querySelectorAll('a[href]')).map(a => a.getAttribute('href'))
             };
         }""")
         problems = []
-        if not info["title"] or info["h1"] != 1 or not info["desc"] or not info["og"] or info["bodyLen"] < 300:
+        if not info["title"] or info["h1"] != 1 or not info["desc"] or not info["og"] or not info["canonical"] or info["bodyLen"] < 300:
             problems.append("meta/body")
+        if not info["canonical"].startswith("https://victory6451.github.io/genrank-factcheck/"):
+            problems.append("canonical " + info["canonical"][:60])
         if info["sw"] > info["cw"] + 1:
             problems.append("overflow %s>%s" % (info["sw"], info["cw"]))
         if not info["attribution"]:
@@ -71,10 +68,12 @@ with sync_playwright() as p:
         if not info["genrankLinks"]:
             problems.append("no-genrank-link")
         if path == "index.html":
-            for k, need in [("actionBar", 1), ("receipt", 1), ("verifyLink", 1), ("livePanel", 1), ("gamham", 1),
+            for k, need in [("actionBar", 1), ("receipt", 1), ("verifyLink", 1), ("livePanel", 1), ("liveSlow", 1), ("gamham", 1),
                             ("auditInput", 1), ("auditRun", 1), ("cross", 1), ("timeline", 1), ("weekBanner", 1)]:
                 if info[k] < need:
                     problems.append("missing " + k)
+            if info["srcInline"] < 2:
+                problems.append("src-inline<2 (" + str(info["srcInline"]) + ")")
             for k, need in [("reprompt", 1), ("rpCard", 3), ("rpCopy", 3), ("checkcard", 1), ("ccCanvas", 1),
                             ("simulator", 1), ("simToggle", 4), ("simResult", 1)]:
                 if info[k] < need:
@@ -87,21 +86,14 @@ with sync_playwright() as p:
                 problems.append("checkcard-not-drawn " + str(e)[:60])
             if info["scenario"] < 4:
                 problems.append("scenario<4")
-            # 5차: AI 추천 법정 (피고석·사건 칩 6·74개 드롭다운·증인 6·증거 3·판결 3·판결문 캔버스·기록장)
-            for k, need in [("court", 1), ("courtH1", 1), ("caseChip", 6), ("courtStart", 1), ("witnessCard", 6),
-                            ("witnessGenrank", 6), ("evidenceBtn", 3), ("evidenceCard", 3), ("verdictBtn", 3),
-                            ("verdictCanvas", 1), ("verdictRecord", 1), ("courtStamp", 1), ("courtSlow", 1),
-                            ("courtError", 1), ("liveSlow", 1), ("dockSrc", 1)]:
-                if info[k] < need:
-                    problems.append("missing-v5 " + k)
-            if info["caseOpts"] < 75:
-                problems.append("caseOpts<75 " + str(info["caseOpts"]))
         elif path.startswith("q/"):
             for k in ("actionBar", "receipt", "verifyLink", "qcross", "reprompt", "checkcard", "ccCanvas"):
                 if info[k] < 1:
                     problems.append("missing " + k)
             if info["rpCard"] < 3:
                 problems.append("missing rpCard")
+            if info["srcInline"] < 2:
+                problems.append("src-inline<2 (" + str(info["srcInline"]) + ")")
             try:
                 pg.wait_for_function("() => { const c = document.querySelector('.cc-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=8000)
             except Exception as e:
@@ -187,53 +179,10 @@ with sync_playwright() as p:
     mp.goto(BASE + "/c/services-health-dental/index.html", wait_until="load")
     mp.locator("h3.sec-title").nth(3).scroll_into_view_if_needed(); mp.wait_for_timeout(200)
     mp.screenshot(path="scratch/qa_mobile_category_tables.png")
-
-    # ---------------- 5차: 모바일 390px 법정 흐름 (첫 화면에서 재판 시작 → 증인 → 증거 → 판결 → PNG) ----------------
-    mp.goto(BASE + "/index.html", wait_until="networkidle"); mp.wait_for_timeout(500)
-    sb = mp.locator("#court-start").bounding_box()
-    if not sb or sb["y"] < 0 or sb["y"] + sb["height"] > 844:
-        bad.append(("mobile-court-start-not-first-screen", sb))
-    if mp.locator(".case-chip").count() != 6:
-        bad.append(("mobile-case-chips", mp.locator(".case-chip").count()))
-    mp.screenshot(path="scratch/qa_mobile_court_home.png")
-    mp.locator("#court-start").click()
-    try:
-        mp.wait_for_function("() => document.querySelectorAll('#witness-list .witness-card.is-revealed').length === 6", timeout=5000)
-    except Exception as e:
-        bad.append(("mobile-court-witness-reveal", str(e)[:80]))
-    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-    if sw > cw + 1:
-        bad.append(("mobile-overflow-court-witness", sw, cw))
-    mp.screenshot(path="scratch/qa_mobile_court_witness.png")
-    mp.locator("#court-to-evidence").click(); mp.wait_for_timeout(250)
-    for k in ("cross", "vanish", "zeropub"):
-        mp.locator('.evidence-btn[data-evidence="%s"]' % k).click(); mp.wait_for_timeout(200)
-    if mp.locator("#evidence-list .evidence-card:not([hidden])").count() != 3:
-        bad.append(("mobile-court-evidence", mp.locator("#evidence-list .evidence-card:not([hidden])").count()))
-    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-    if sw > cw + 1:
-        bad.append(("mobile-overflow-court-evidence", sw, cw))
-    mp.screenshot(path="scratch/qa_mobile_court_evidence.png")
-    mp.locator("#court-to-verdict").click(); mp.wait_for_timeout(250)
-    mp.locator('.verdict-btn[data-verdict="guilty"]').click(); mp.wait_for_timeout(600)
-    try:
-        mp.wait_for_function("() => { const c = document.querySelector('#verdict-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=5000)
-    except Exception as e:
-        bad.append(("mobile-verdict-canvas-not-drawn", str(e)[:80]))
-    cdim = mp.evaluate("(() => { const c = document.querySelector('#verdict-canvas'); return [c.width, c.height]; })()")
-    if cdim != [1080, 1350]:
-        bad.append(("mobile-verdict-canvas-size", cdim))
-    if mp.locator("#vr-count").inner_text() == "0건":
-        bad.append(("mobile-verdict-record-empty",))
-    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-    if sw > cw + 1:
-        bad.append(("mobile-overflow-court-verdict", sw, cw))
-    mp.locator("#verdict-doc").scroll_into_view_if_needed(); mp.wait_for_timeout(250)
-    mp.screenshot(path="scratch/qa_mobile_court_verdict.png")
     mctx.close()
 
     # ---------------- 4차: 빈 상태·0건·새 기능 인터랙션 점검 (데스크톱) ----------------
-    ectx = b.new_context(viewport={"width": 1440, "height": 1000}, permissions=["clipboard-read", "clipboard-write"])
+    ectx = b.new_context(viewport={"width": 1440, "height": 1000})
     ep = ectx.new_page()
     eerrs = []
     ep.on("pageerror", lambda e: eerrs.append("pageerror " + str(e)))
@@ -295,90 +244,18 @@ with sync_playwright() as p:
     ep.locator("[data-live=rankings]").click(); ep.wait_for_timeout(800)
     expect(ep.locator("#live-result .empty-state [data-live=rankings]").count() >= 1, "live-rankings-empty")
     ep.unroute("**/api/v2/categories/*/rankings*")
-
-    # ---------------- 5차: AI 추천 법정 데스크톱 흐름 ----------------
-    ep.goto(BASE + "/index.html", wait_until="networkidle"); ep.wait_for_timeout(600)
-    vp = ep.viewport_size
-    sb = ep.locator("#court-start").bounding_box()
-    expect(bool(sb) and sb["y"] + sb["height"] <= vp["height"], "court-start-first-screen")
-    ep.locator("#court-start").click()
-    try:
-        ep.wait_for_function("() => document.querySelectorAll('#witness-list .witness-card.is-revealed').length === 6", timeout=5000)
-    except Exception as e:
-        bad.append(("court-witness-reveal", str(e)[:80]))
-    expect(ep.locator("#court-flow").get_attribute("data-step") == "1", "court-step-1")
-    ep.locator("#court-to-evidence").click(); ep.wait_for_timeout(200)
-    for k in ("cross", "vanish", "zeropub"):
-        ep.locator('.evidence-btn[data-evidence="%s"]' % k).click(); ep.wait_for_timeout(150)
-    expect(ep.locator("#evidence-list .evidence-card:not([hidden])").count() == 3, "court-evidence-3")
-    expect("3/3" in ep.locator("#evidence-summary").inner_text(), "court-evidence-summary")
-    ep.locator("#court-to-verdict").click(); ep.wait_for_timeout(200)
-    ep.locator('.verdict-btn[data-verdict="guilty"]').click(); ep.wait_for_timeout(600)
-    expect("판정 일치" in ep.locator("#verdict-result").inner_text(), "court-verdict-match")
-    expect("GenRank.com" in ep.locator("#verdict-result").inner_text(), "court-verdict-genrank-link")
-    expect(ep.locator("#verdict-canvas").get_attribute("data-ready") == "1", "court-verdict-canvas")
-    cdim = ep.evaluate("(() => { const c = document.querySelector('#verdict-canvas'); return [c.width, c.height]; })()")
-    expect(cdim == [1080, 1350], "court-verdict-canvas-1080x1350")
-    expect(ep.evaluate("(() => { const c = document.querySelector('#verdict-canvas'); return c.getContext('2d').getImageData(500, 500, 1, 1).data[3]; })()") > 0, "court-verdict-canvas-pixel")
-    expect(ep.locator("#vr-count").inner_text() == "1건", "court-record-1")
-    expect(ep.evaluate("JSON.parse(localStorage.getItem('genrank_verdicts_v1')||'[]').length") == 1, "court-record-storage")
-    # 9:16 토글 → 1080×1920
-    ep.locator('.fmt-btn[data-fmt="story"]').click(); ep.wait_for_timeout(400)
-    cdim2 = ep.evaluate("(() => { const c = document.querySelector('#verdict-canvas'); return [c.width, c.height]; })()")
-    expect(cdim2 == [1080, 1920], "court-verdict-canvas-story")
-    ep.locator('.fmt-btn[data-fmt="feed"]').click(); ep.wait_for_timeout(300)
-    # 공유 문구 복사 · 항소장 복사 · PNG 다운로드
-    ep.locator("#vd-copy").click(); ep.wait_for_timeout(300)
-    expect("공유 문구를 복사했습니다" in ep.locator("#toast").inner_text(), "court-share-toast")
-    try:
-        clip = ep.evaluate("navigator.clipboard.readText()")
-        expect("제2026-1220호 판결문" in clip and "너라면 어떤 판결" in clip, "court-share-clipboard")
-    except Exception as e:
-        bad.append(("court-clipboard", str(e)[:80]))
-    ep.locator("#vd-appeal").click(); ep.wait_for_timeout(300)
-    expect("항소장" in ep.locator("#toast").inner_text(), "court-appeal-toast")
-    try:
-        with ep.expect_download(timeout=6000) as dl:
-            ep.locator("#vd-download").click()
-        d = dl.value
-        if not (d.suggested_filename.startswith("genrank-verdict-") and d.suggested_filename.endswith(".png")):
-            bad.append(("court-download-name", d.suggested_filename))
-        d.save_as("scratch/qa_verdict_download.png")
-    except Exception as e:
-        bad.append(("court-download", str(e)[:100]))
-    ep.screenshot(path="scratch/qa_court_verdict.png")
-    # 새로고침 후 내 판결 기록장 유지
-    ep.reload(wait_until="networkidle"); ep.wait_for_timeout(500)
-    expect(ep.locator("#vr-list .vr-item").count() == 1 and ep.locator("#vr-count").inner_text() == "1건", "court-record-persist")
-    # 사건 칩 6종 · 74개 드롭다운으로 사건 전환 (보험=유죄, 변호사 선임=집행유예, 정형외과 스포츠=무죄)
-    ep.locator('.case-chip').nth(1).click()
-    ep.wait_for_function("() => { const d = document.querySelector('#defendant'); return d && d.getAttribute('data-slug') === 'financial-insurance-best-general' && document.querySelectorAll('#witness-list .witness-card').length === 6; }", timeout=8000)
-    expect("stamp-guilty" in ep.locator("#court-stamp").get_attribute("class"), "court-chip-insurance-guilty")
-    expect("암보험" in ep.locator("#dock-charge").inner_text(), "court-chip-insurance-text")
-    ep.locator('.case-chip').nth(3).click()
-    ep.wait_for_function("() => { const d = document.querySelector('#defendant'); return d && d.getAttribute('data-slug') === 'lawyers-car-accident-compensation-claims-ko' && document.querySelectorAll('#witness-list .witness-card').length === 6; }", timeout=8000)
-    expect("stamp-hold" in ep.locator("#court-stamp").get_attribute("class"), "court-chip-lawyer-hold")
-    ep.select_option("#case-select", "orthopedic-clinics-sports-injuries-ko")
-    ep.wait_for_function("() => { const d = document.querySelector('#defendant'); return d && d.getAttribute('data-slug') === 'orthopedic-clinics-sports-injuries-ko' && document.querySelectorAll('#witness-list .witness-card').length === 6; }", timeout=8000)
-    expect("stamp-innocent" in ep.locator("#court-stamp").get_attribute("class"), "court-select-innocent")
-    # 무죄 사건에서 유죄 판결 → '실측과 반대' 표시
-    ep.locator("#court-start").click(); ep.wait_for_timeout(1700)
-    ep.locator("#court-to-evidence").click(); ep.wait_for_timeout(200)
-    ep.locator("#court-to-verdict").click(); ep.wait_for_timeout(200)
-    ep.locator('.verdict-btn[data-verdict="guilty"]').click(); ep.wait_for_timeout(500)
-    expect("실측과 반대" in ep.locator("#verdict-result").inner_text(), "court-verdict-against")
-    expect(ep.locator("#vr-count").inner_text() == "2건", "court-record-2")
     if eerrs:
         bad.append(("empty-state-interactions-errors", list(eerrs)[:6]))
     ectx.close()
 
-    # ---------------- 5차: 느린 응답 안내 · API 실패 오류 카드 ([다시 시도] · [검증된 스냅샷으로 계속 재판]) ----------------
+    # ---------------- 6차: 느린 응답 안내 · API 실패 오류 카드 ([다시 시도] · [검증된 스냅샷으로 계속 보기]) ----------------
     sctx = b.new_context(viewport={"width": 1440, "height": 1000})
     sp = sctx.new_page()
     serrs = []
     sp.on("pageerror", lambda e: serrs.append("pageerror " + str(e)))
+    sp.on("console", lambda m: serrs.append("console " + m.text) if m.type == "error" else None)
     sp.goto(BASE + "/index.html", wait_until="networkidle"); sp.wait_for_timeout(500)
-    # 1) 실시간 API v2: 응답이 영원히 안 오면 3초 뒤 느린 응답 안내
+    # 1) 응답이 오지 않으면 3초 뒤 지연 안내
     sp.evaluate("() => { window.__origFetch = window.fetch; window.fetch = function(url){ if (String(url).indexOf('genrank.com/api/v2') >= 0) return new Promise(function(){}); return window.__origFetch.apply(window, arguments); }; }")
     sp.locator("#live-run").click()
     sp.wait_for_timeout(3300)
@@ -386,75 +263,32 @@ with sync_playwright() as p:
     slow_txt = sp.locator("#live-slow").inner_text() if slow_vis else ""
     if not (slow_vis and "응답이 3초 이상 지연되고 있습니다" in slow_txt):
         bad.append(("live-slow-notice", slow_vis, slow_txt[:80]))
-    # 2) 즉시 실패(오프라인/네트워크 오류) → 오류 카드 + 두 버튼
+    # 2) 즉시 실패(CORS/네트워크 오류) → 오류 카드 + 두 버튼 → 스냅샷으로 계속 보기
     sp.evaluate("() => { window.fetch = function(url){ if (String(url).indexOf('genrank.com/api/v2') >= 0) return Promise.reject(new TypeError('Failed to fetch')); return window.__origFetch.apply(window, arguments); }; }")
     sp.locator("#live-run").click(); sp.wait_for_timeout(600)
     card = sp.locator("#live-result .api-error-card")
     if card.count() < 1:
         bad.append(("live-error-card-missing",))
     else:
-        if "다시 시도" not in card.inner_text() or "검증된 스냅샷으로 계속 재판" not in card.inner_text():
-            bad.append(("live-error-card-buttons-text", card.inner_text()[:120]))
+        ct = card.inner_text()
+        if "다시 시도" not in ct or "검증된 스냅샷으로 계속 보기" not in ct:
+            bad.append(("live-error-card-buttons-text", ct[:120]))
         if sp.locator("#live-result .api-error-card [data-live-retry]").count() < 1 or sp.locator("#live-result .api-error-card [data-act=restore]").count() < 1:
             bad.append(("live-error-card-buttons",))
         sp.locator("#live-result .api-error-card [data-act=restore]").click(); sp.wait_for_timeout(600)
         if sp.locator(".report-q").count() < 1:
             bad.append(("live-error-restore-report",))
+        if sp.locator("#live-result .api-error-card").count() != 0:
+            bad.append(("live-error-restore-card-still",))
+        # 다시 시도 버튼도 동작하는지(실패가 계속되면 카드가 다시 뜸)
+        sp.locator("#live-run").click(); sp.wait_for_timeout(500)
+        sp.locator("#live-result .api-error-card [data-live-retry]").click(); sp.wait_for_timeout(500)
+        if sp.locator("#live-result .api-error-card").count() < 1:
+            bad.append(("live-error-retry-no-card",))
     sp.screenshot(path="scratch/qa_live_error_card.png")
     if serrs:
         bad.append(("live-slow-interactions", serrs[:5]))
     sctx.close()
-
-    # 3) 법정 사건 기록 불러오기 실패 → 오류 카드 → [다시 시도] 성공 / [검증된 스냅샷으로 계속 재판]
-    fctx = b.new_context(viewport={"width": 1440, "height": 1000})
-    fctx.add_init_script("""(() => { const orig = window.fetch.bind(window); window.__allowQ = false; window.fetch = function(url){ if (String(url).indexOf('assets/q/') >= 0 && !window.__allowQ) return Promise.reject(new TypeError('Failed to fetch')); return orig(url); }; })();""")
-    fp = fctx.new_page(); ferrs = []
-    fp.on("pageerror", lambda e: ferrs.append("pageerror " + str(e)))
-    fp.on("console", lambda m: ferrs.append("console " + m.text) if m.type == "error" else None)
-    fp.goto(BASE + "/index.html", wait_until="networkidle"); fp.wait_for_timeout(500)
-    fp.locator('.case-chip').nth(1).click()
-    fp.wait_for_timeout(800)
-    cerr = fp.locator("#court-error .api-error-card")
-    if cerr.count() < 1:
-        bad.append(("court-error-card-missing",))
-    else:
-        txt = cerr.inner_text()
-        if "사건 기록을 불러오지 못했습니다" not in txt or "다시 시도" not in txt or "검증된 스냅샷으로 계속 재판" not in txt:
-            bad.append(("court-error-card-text", txt[:160]))
-        fp.screenshot(path="scratch/qa_court_error_card.png")
-        fp.evaluate("() => { window.__allowQ = true; }")
-        fp.locator("#court-error [data-court-retry]").click()
-        try:
-            fp.wait_for_function("() => { const d = document.querySelector('#defendant'); return d && d.getAttribute('data-slug') === 'financial-insurance-best-general' && document.querySelectorAll('#witness-list .witness-card').length === 6 && document.querySelector('#court-error').hidden; }", timeout=8000)
-        except Exception as e:
-            bad.append(("court-retry-failed", str(e)[:90]))
-    # 스냅샷으로 계속 재판 (다시 실패 후)
-    fp.evaluate("() => { window.__allowQ = false; }")
-    fp.locator('.case-chip').nth(2).click(); fp.wait_for_timeout(700)
-    if fp.locator("#court-error [data-court-snapshot]").count() < 1:
-        bad.append(("court-snapshot-btn-missing",))
-    else:
-        fp.evaluate("() => { window.__allowQ = true; }")
-        fp.locator("#court-error [data-court-snapshot]").click()
-        try:
-            fp.wait_for_function("() => { const d = document.querySelector('#defendant'); return d && d.getAttribute('data-slug') === 'financial-insurance-best-general' && document.querySelectorAll('#witness-list .witness-card').length === 6 && document.querySelector('#court-error').hidden; }", timeout=8000)
-        except Exception as e:
-            bad.append(("court-snapshot-fallback-failed", str(e)[:90]))
-    if ferrs:
-        bad.append(("court-error-interactions", list(ferrs)[:5]))
-    fctx.close()
-
-    # 4) 법정 사건 기록 느린 응답(3초 이상) → #court-slow 안내
-    gctx = b.new_context(viewport={"width": 1440, "height": 1000})
-    gctx.add_init_script("""(() => { const orig = window.fetch.bind(window); window.fetch = function(url){ if (String(url).indexOf('assets/q/') >= 0) return new Promise(function(){}); return orig(url); }; })();""")
-    gp = gctx.new_page()
-    gp.goto(BASE + "/index.html", wait_until="domcontentloaded"); gp.wait_for_timeout(900)
-    gp.locator('.case-chip').nth(1).click()
-    gp.wait_for_timeout(3300)
-    cslow = gp.locator("#court-slow")
-    if not (cslow.is_visible() and "응답이 3초 이상 지연되고 있습니다" in cslow.inner_text()):
-        bad.append(("court-slow-notice", cslow.is_visible()))
-    gctx.close()
     b.close()
 
 # 내부 링크 200 확인

@@ -31,18 +31,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     pg.screenshot(path="preview_desktop.png")
     out["desktop_title"] = pg.title()
-    out["hero_h1"] = pg.locator("h1.court-title").inner_text()[:160]
-    out["v5_court"] = pg.locator("#court").count()
-    out["v5_case_chips"] = pg.locator(".case-chip").count()
-    out["v5_case_options"] = pg.locator("#case-select option").count()
-    out["v5_witness_cards"] = pg.locator(".witness-card").count()
-    out["v5_witness_genrank_links"] = pg.locator('.witness-card a[href^="https://www.genrank.com"]').count()
-    out["v5_evidence_btns"] = pg.locator(".evidence-btn").count()
-    out["v5_verdict_btns"] = pg.locator(".verdict-btn").count()
-    out["v5_stamp"] = pg.locator("#court-stamp").inner_text().replace("\n", " ")
-    out["v5_court_start_box"] = pg.locator("#court-start").bounding_box()
-    out["v5_court_start_in_first_screen"] = bool(pg.locator("#court-start").bounding_box() and pg.locator("#court-start").bounding_box()["y"] + pg.locator("#court-start").bounding_box()["height"] <= 1000)
-    out["v5_docket"] = pg.locator("#court-docket").inner_text().replace("\n", " ")[:220]
+    out["hero_h1"] = pg.locator("h1.hero-title").inner_text()[:160]
     out["scenarios"] = pg.locator(".scenario-chip").count()
     out["gamham_visible_first_screen"] = pg.locator("#gamham").is_visible()
     out["gamham_box"] = pg.locator("#gamham").bounding_box()
@@ -55,67 +44,6 @@ with sync_playwright() as p:
     out["gap_cards"] = pg.locator(".gap-card").count()
     out["qcross_count"] = pg.locator(".qcross").count()
     out["week_banner_hidden_today"] = pg.locator("#week-banner").get_attribute("hidden") is not None
-
-    # ---------- 1a-1) 5차 AI 추천 법정: 재판 개정 → 증인 → 증거 → 판결 → 판결문 PNG ----------
-    pg.locator("#court-start").click()
-    pg.wait_for_function("() => document.querySelectorAll('#witness-list .witness-card.is-revealed').length === 6", timeout=6000)
-    pg.wait_for_timeout(200)
-    out["v5_flow_step1"] = pg.locator("#court-flow").get_attribute("data-step")
-    out["v5_witness_revealed"] = pg.locator("#witness-list .witness-card.is-revealed").count()
-    out["v5_witness_summary"] = pg.locator("#witness-summary").inner_text()
-    pg.screenshot(path="scratch/qa_court_witness.png")
-    pg.locator("#court-to-evidence").click(); pg.wait_for_timeout(250)
-    for k in ("cross", "vanish", "zeropub"):
-        pg.locator('.evidence-btn[data-evidence="%s"]' % k).click(); pg.wait_for_timeout(180)
-    out["v5_evidence_shown"] = pg.locator("#evidence-list .evidence-card:not([hidden])").count()
-    out["v5_evidence_summary"] = pg.locator("#evidence-summary").inner_text()
-    out["v5_evidence_texts"] = pg.locator("#evidence-list .evidence-card:not([hidden]) .ev-body").all_inner_texts()[:6]
-    pg.screenshot(path="scratch/qa_court_evidence.png")
-    pg.locator("#court-to-verdict").click(); pg.wait_for_timeout(250)
-    pg.locator('.verdict-btn[data-verdict="guilty"]').click(); pg.wait_for_timeout(700)
-    out["v5_verdict_result"] = pg.locator("#verdict-result").inner_text().replace("\n", " ")[:260]
-    out["v5_canvas_ready"] = pg.locator("#verdict-canvas").get_attribute("data-ready")
-    out["v5_canvas_size"] = pg.evaluate("(() => { const c=document.querySelector('#verdict-canvas'); return [c.width,c.height]; })()")
-    out["v5_share_line"] = pg.locator("#vd-share-line").inner_text()[:240]
-    out["v5_record_count"] = pg.locator("#vr-count").inner_text()
-    out["v5_record_items"] = pg.locator("#vr-list .vr-item").count()
-    out["v5_record_storage"] = pg.evaluate("JSON.parse(localStorage.getItem('genrank_verdicts_v1')||'[]').length")
-    pg.locator("#vd-copy").click(); pg.wait_for_timeout(300)
-    out["v5_copy_toast"] = pg.locator("#toast").inner_text() if pg.locator("#toast").count() else ""
-    try:
-        out["v5_copy_clipboard_head"] = pg.evaluate("navigator.clipboard.readText()")[:120]
-    except Exception as e:
-        out["v5_copy_clipboard_head"] = "read-failed:" + str(e)[:60]
-    pg.locator("#vd-appeal").click(); pg.wait_for_timeout(300)
-    out["v5_appeal_toast"] = pg.locator("#toast").inner_text() if pg.locator("#toast").count() else ""
-    try:
-        with pg.expect_download(timeout=6000) as dl:
-            pg.locator("#vd-download").click()
-        d = dl.value
-        out["v5_download_name"] = d.suggested_filename
-        d.save_as("scratch/verdict_download_test.png")
-        out["v5_download_bytes"] = os.path.getsize("scratch/verdict_download_test.png")
-    except Exception as e:
-        out["v5_download_err"] = str(e)[:160]
-    pg.locator('.fmt-btn[data-fmt="story"]').click(); pg.wait_for_timeout(400)
-    out["v5_canvas_story_size"] = pg.evaluate("(() => { const c=document.querySelector('#verdict-canvas'); return [c.width,c.height]; })()")
-    pg.locator('.fmt-btn[data-fmt="feed"]').click(); pg.wait_for_timeout(300)
-    pg.locator("#court-flow").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
-    pg.screenshot(path="scratch/qa_court_verdict.png")
-    # 사건 전환: 보험 가입(유죄) → 변호사 선임(집행유예) → 드롭다운 정형외과(무죄)
-    pg.locator('.case-chip').nth(1).click()
-    pg.wait_for_function("() => { const d=document.querySelector('#defendant'); return d && d.getAttribute('data-slug')==='financial-insurance-best-general' && document.querySelectorAll('#witness-list .witness-card').length===6; }", timeout=8000)
-    out["v5_chip_insurance"] = pg.locator("#court-stamp").inner_text().replace("\n", " ")
-    pg.locator('.case-chip').nth(3).click()
-    pg.wait_for_function("() => { const d=document.querySelector('#defendant'); return d && d.getAttribute('data-slug')==='lawyers-car-accident-compensation-claims-ko' && document.querySelectorAll('#witness-list .witness-card').length===6; }", timeout=8000)
-    out["v5_chip_lawyer"] = pg.locator("#court-stamp").inner_text().replace("\n", " ")
-    pg.select_option("#case-select", "orthopedic-clinics-sports-injuries-ko")
-    pg.wait_for_function("() => { const d=document.querySelector('#defendant'); return d && d.getAttribute('data-slug')==='orthopedic-clinics-sports-injuries-ko' && document.querySelectorAll('#witness-list .witness-card').length===6; }", timeout=8000)
-    out["v5_select_ortho"] = pg.locator("#court-stamp").inner_text().replace("\n", " ")
-    # 기본 사건(사랑니 치과)으로 되돌리기 (이후 감별 데스크·자료실 테스트는 기본 사건 기준)
-    pg.locator('.case-chip').nth(0).click()
-    pg.wait_for_function("() => { const d=document.querySelector('#defendant'); return d && d.getAttribute('data-slug')==='health-dental-best-wisdom-tooth' && document.querySelectorAll('#witness-list .witness-card').length===6; }", timeout=8000)
-    pg.wait_for_timeout(300)
 
     # ---------- 1a-2) 4차 고도화: 반박 재질문 · 체크카드 PNG · 반박 효과 시뮬레이터 ----------
     pg.wait_for_function("() => { const c = document.querySelector('.cc-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=8000)
@@ -355,30 +283,6 @@ with sync_playwright() as p:
     m.screenshot(path="preview_mobile.png")
     out["mobile_scroll_w"] = m.evaluate("document.documentElement.scrollWidth")
     out["mobile_client_w"] = m.evaluate("document.documentElement.clientWidth")
-    out["mobile_court_start_box"] = m.locator("#court-start").bounding_box()
-    out["mobile_court_start_in_first_screen"] = bool(out["mobile_court_start_box"] and out["mobile_court_start_box"]["y"] + out["mobile_court_start_box"]["height"] <= 844)
-    m.locator("#court-start").click()
-    m.wait_for_function("() => document.querySelectorAll('#witness-list .witness-card.is-revealed').length === 6", timeout=6000)
-    m.wait_for_timeout(200)
-    out["mobile_court_witness_revealed"] = m.locator("#witness-list .witness-card.is-revealed").count()
-    m.screenshot(path="scratch/qa_mobile_court_witness.png")
-    m.locator("#court-to-evidence").click(); m.wait_for_timeout(200)
-    for k in ("cross", "vanish", "zeropub"):
-        m.locator('.evidence-btn[data-evidence="%s"]' % k).click(); m.wait_for_timeout(180)
-    out["mobile_court_evidence"] = m.locator("#evidence-list .evidence-card:not([hidden])").count()
-    m.screenshot(path="scratch/qa_mobile_court_evidence.png")
-    m.locator("#court-to-verdict").click(); m.wait_for_timeout(200)
-    m.locator('.verdict-btn[data-verdict="guilty"]').click(); m.wait_for_timeout(600)
-    out["mobile_court_canvas_ready"] = m.locator("#verdict-canvas").get_attribute("data-ready")
-    out["mobile_court_verdict_result"] = m.locator("#verdict-result").inner_text().replace("\n", " ")[:140]
-    sw, cw = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-    out["mobile_court_after_verdict_w"] = [sw, cw]
-    m.locator("#verdict-result").scroll_into_view_if_needed(); m.wait_for_timeout(200)
-    m.screenshot(path="scratch/qa_mobile_court_result.png")
-    m.locator("#verdict-doc").scroll_into_view_if_needed(); m.wait_for_timeout(200)
-    m.screenshot(path="scratch/qa_mobile_court_doc.png")
-    m.reload(wait_until="networkidle"); m.wait_for_timeout(400)
-    out["mobile_court_record_after_reload"] = m.locator("#vr-count").inner_text()
     out["mobile_gamham"] = m.locator("#gamham").is_visible()
     out["mobile_gamham_sample_btn"] = m.locator("#gamham [data-gm=sample-add]").count()
     out["mobile_reprompt_cards"] = m.locator("#reprompt .rp-card").count()

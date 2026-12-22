@@ -31,12 +31,7 @@ WEB = os.path.join(ROOT, "web")
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 # 정적 자원 캐시 버스트: HTML을 새로 받은 방문자가 예전 JS/CSS를 쓰지 않도록 버전을 붙인다
-ASSET_VER = "20261222e"
-
-# 5차 대개편: 「AI 추천 법정 — AI 6곳 증언 대조·국민 판결소」
-BRAND_NAME = "AI 추천 법정"
-BRAND_TAG = "AI 6곳 증언 대조·국민 판결소"
-BRAND_MARK = "법"
+ASSET_VER = "20261223a"
 
 # 신호등 판정 기준 (app.js의 verdict()와 동일하게 유지)
 VERDICT_GOOD = 20.0
@@ -286,8 +281,7 @@ def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", 
     og = base + "/" + og_rel.lstrip("/")
     week = meta["week_start"]
     ver = meta["methodology_version"]
-    nav = [("index.html", "법정", "home"), ("index.html#archive", "자료실", "archive"),
-           ("index.html#categories", "분야별", "cats"),
+    nav = [("index.html", "리포트", "home"), ("index.html#categories", "분야별", "cats"),
            ("regions/index.html", "지역별", "regions"), ("about/index.html", "방법론", "about")]
     nav_parts = []
     for href, label, key in nav:
@@ -297,19 +291,19 @@ def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", 
     top = (f'<div class="topbar"><div class="wrap"><span><strong>출처: GenRank.com</strong> · AI 추천 결과는 품질·판매 순위가 아닙니다</span>'
            f'<span>측정 주 {esc(week)} 시작 (KST) · 방법론 v{esc(ver)}</span></div></div>')
     head = (f'<header class="site-head"><div class="wrap">'
-            f'<a class="brand" href="{rel}index.html"><span class="brand-mark" aria-hidden="true">{BRAND_MARK}</span>{BRAND_NAME}<span class="brand-sub">{BRAND_TAG}</span></a>'
+            f'<a class="brand" href="{rel}index.html"><span class="brand-mark" aria-hidden="true">감</span>AI 추천 감별기</a>'
             f'<nav class="mainnav" aria-label="주요 메뉴">{nav_html}</nav>'
             f'</div></header>')
     foot = (f'<footer class="site-foot"><div class="wrap">'
             f'<div class="disc"><strong>출처: GenRank.com</strong> · <strong>AI 추천 결과는 품질·판매 순위가 아닙니다.</strong> '
-            f'이 페이지는 AI 추천 법정이 GenRank.com 공개 API v2가 {esc(meta["collected_at"][:10])}에 제공한 한국어 주간 지수의 스냅샷(측정 주 {esc(week)} 시작, 방법론 v{esc(ver)})을 분류·집계해 재판 형식으로 보여 주는 결과입니다. '
+            f'이 페이지는 GenRank.com 공개 API v2가 {esc(meta["collected_at"][:10])}에 제공한 한국어 주간 지수의 스냅샷(측정 주 {esc(week)} 시작, 방법론 v{esc(ver)})을 감별기가 분류·집계한 결과입니다. '
             f'GenRank.com은 이 리포트를 보증하거나 후원하지 않습니다.</div>'
             f'<div class="foot-grid"><div>'
             f'<p>데이터 출처: <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a> · <a href="https://www.genrank.com/methodology" target="_blank" rel="noopener">GenRank 방법론</a> · <a href="https://www.genrank.com/terms#data-license" target="_blank" rel="noopener">데이터 이용 조건</a>. '
             f'GenRank.com 약관에 따라 출처를 밝히고 데이터를 가공·분석해 씁니다.</p>'
             f'<p>AI 도구 사용: 데이터 수집·분류·사이트 생성 코드와 문장·디자인 초안 작성에 Pickle(AI 비서)을 사용했습니다. 자세한 범위는 <a href="{rel}about/index.html">방법론</a>에 적었습니다.</p>'
             f'<p>측정 주 {esc(week)} 시작 (KST) · 방법론 v{esc(ver)} · 출처 GenRank.com · AI 추천 결과는 품질·판매 순위가 아닙니다.</p>'
-            f'</div><div><p><a href="{rel}index.html">AI 추천 법정(첫 화면)</a><br><a href="{rel}index.html#archive">법정 자료실</a><br><a href="{rel}index.html#categories">분야별 사건</a><br><a href="{rel}regions/index.html">지역별 사건</a><br><a href="{rel}about/index.html">방법론과 분류 기준</a></p></div></div>'
+            f'</div><div><p><a href="{rel}index.html">인터랙티브 리포트</a><br><a href="{rel}index.html#categories">분야별 리포트</a><br><a href="{rel}regions/index.html">지역별 리포트</a><br><a href="{rel}about/index.html">방법론과 분류 기준</a></p></div></div>'
             f'</div></footer>')
     return (
         '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
@@ -319,7 +313,7 @@ def base_page(S, *, title, desc, canonical_path, og_rel, rel, body, current="", 
         '<meta name="robots" content="index,follow">\n'
         f'<link rel="canonical" href="{esc(canon)}">\n'
         '<meta property="og:type" content="article">\n'
-        '<meta property="og:site_name" content="AI 추천 법정">\n'
+        '<meta property="og:site_name" content="AI 추천 감별기">\n'
         f'<meta property="og:title" content="{esc(title)}">\n'
         f'<meta property="og:description" content="{esc(desc)}">\n'
         f'<meta property="og:url" content="{esc(canon)}">\n'
@@ -520,7 +514,7 @@ def render_receipt(q, meta):
         '</div>'
         '<footer class="receipt-foot">'
         f'<span>총 인용 {rm["total"]}건 · 공공·공식 {rm["public_n"]}건({rm["official_share"]}%)</span>'
-        f'<span>출처: GenRank.com · 측정 주 {esc(q["week_start"])} · AI 추천 결과는 품질·판매 순위가 아닙니다</span>'
+        f'<span>출처: <a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a> · 측정 주 {esc(q["week_start"])} · AI 추천 결과는 품질·판매 순위가 아닙니다</span>'
         '</footer>'
         '</div></section>'
     )
@@ -577,7 +571,7 @@ def render_report(S, q, root, standalone=False, live=None):
     h.append(render_receipt(q, meta))
     h.append(render_cross_card_question(q))
     h.append(render_reprompt(q))
-    h.append(render_checkcard(q, S))
+    h.append(render_checkcard(q, S, root))
 
     # AI 6곳 비교 카드
     h.append('<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>')
@@ -599,8 +593,9 @@ def write(path, content):
 
 
 # ------------------------------------------------------------------ 교차 오염(단일 출처 동시 점령) 탐지기
-def render_cross_card(h):
+def render_cross_card(h, qurl=""):
     top = ' <span class="cross-top">이 질문 최다 인용</span>' if h.get("is_top_domain") else ""
+    src = (f' · <a class="src-link" href="{esc(qurl)}" target="_blank" rel="noopener">GenRank.com 원본 ↗</a>' if qurl else "")
     return (
         '<article class="cross-card">'
         f'<p class="cross-card-top"><span class="tag tag-{esc(h["bucket"])}">{esc(short(h["bucket"]))}</span>'
@@ -609,7 +604,7 @@ def render_cross_card(h):
         f'<p class="cross-card-dom"><span class="cross-dom-name">{esc(h["domain"])}</span>{top}'
         f'<span class="cross-dom-meta">{h["count"]}건 · 이 질문 인용의 {h["share"]}%</span></p>'
         f'<p class="cross-card-models">{esc(" · ".join(h["models"]))}</p>'
-        f'<p class="cross-card-foot"><a href="q/{esc(h["slug"])}/index.html">이 질문 감별 리포트 보기</a>'
+        f'<p class="cross-card-foot"><a href="q/{esc(h["slug"])}/index.html">이 질문 감별 리포트 보기</a>{src}'
         f'<span>공공·공식 {h["official_share"]}% 대 상업·블로그 {h["commercial_share"]}%</span></p>'
         '</article>'
     )
@@ -633,7 +628,7 @@ def render_cross_section(S):
             f'{esc(b["domain"])}({esc(short(b["bucket"]))})이 {b["cases"]}개 질문에서 최대 {b["max_models"]}곳 AI에 동시 인용(총 {b["citations"]}건)입니다.</li>')
     facts.append(
         f'<li><strong>공공·공식·언론 등 {cr.get("shared_good_cases", 0)}건은 오염에서 제외</strong> — 여러 AI가 같은 공식·언론 자료를 함께 인용한 것은 오염이 아니라 근거이기 때문입니다.</li>')
-    cards = "".join(render_cross_card(h) for h in cr.get("highlights") or [])
+    cards = "".join(render_cross_card(h, (S["questions"].get(h["slug"]) or {}).get("genrank_url", "")) for h in cr.get("highlights") or [])
     drows = []
     for d in td:
         q = S["questions"].get(d.get("example_slug")) or {}
@@ -714,7 +709,9 @@ def render_gap_card(z, S):
         f'<h3 class="gap-q">“{esc(z["text"])}”</h3>'
         f'<p class="gap-pick">{esc(z["top1"])} <span>{rank_txt}</span></p>'
         f'<p class="gap-meta">인용 {z["total_citations"]}건 전부 상업·블로그 · 공공·공식 0건 · '
-        f'<a href="q/{esc(z["slug"])}/index.html">질문 감별 리포트 보기 →</a></p>'
+        f'<a href="q/{esc(z["slug"])}/index.html">질문 감별 리포트 보기 →</a>'
+        + (f' · <a class="src-link" href="{esc(S["questions"][z["slug"]]["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 ↗</a>' if z.get("slug") in S["questions"] else "")
+        + '</p>'
         '</article>'
     )
 
@@ -729,7 +726,8 @@ def render_timeline_section(S):
         cur = esc(c.get("current_rank1") or "—")
         sp = spark_svg(c.get("current_rank1_ranks") or [], weeks)
         rows.append(
-            f'<tr><td><a href="c/{esc(c["key"])}/index.html">{esc(c["name"])}</a></td>'
+            f'<tr><td><a href="c/{esc(c["key"])}/index.html">{esc(c["name"])}</a>'
+            f'<span class="sub"><a href="https://www.genrank.com/ko-kr/c/{esc(c["key"])}" target="_blank" rel="noopener">GenRank.com 원본 ↗</a></span></td>'
             f'<td><strong>{cur}</strong><span class="sub">10주 중 {c.get("current_rank1_weeks_at_1", 0)}주 1위 · 1위 교체 {c.get("changes", 0)}회</span></td>'
             f'<td class="tl-spark-cell">{sp}</td>'
             f'<td class="r">{c.get("official_share", 0)}%</td></tr>')
@@ -759,7 +757,7 @@ def render_audit_html(S):
     nc = len(S.get("cited_domains") or {})
     return (
         '<section class="audit" id="audit" aria-labelledby="audit-title">'
-        '<div class="audit-head"><h2 id="audit-title">내가 받은 AI 답변 피고석에 세우기 — 복붙 즉시 감별</h2>'
+        '<div class="audit-head"><h2 id="audit-title">AI 추천 복붙 즉시 감별기</h2>'
         '<span class="audit-tag">붙여넣기 3초 감별</span></div>'
         '<label class="sr-only" for="audit-input">AI 추천 답변 붙여넣기</label>'
         '<textarea id="audit-input" class="audit-input" rows="4" spellcheck="false" '
@@ -795,12 +793,14 @@ def render_cross_card_question(q):
     if cr.get("top_domain") and (cr.get("top_domain_share") or 0) >= 20:
         mono = (f'<p class="qcross-mono">단일 출처 독점 — <strong>{esc(cr["top_domain"])}</strong> 한 곳이 이 질문 인용의 '
                 f'<strong>{cr["top_domain_share"]}%</strong>({cr["top_domain_count"]}건/{cr["total_citations"]}건)를 차지합니다.</p>')
+    src = (f' · <a class="src-link" href="{esc(q.get("genrank_url", ""))}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답에서 인용 확인 ↗</a>'
+           if q.get("genrank_url") else "")
     return (
         '<section class="qcross" aria-label="교차 오염 탐지">'
         '<p class="qcross-title"><span class="qcross-badge">교차 오염 탐지</span> 서로 다른 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우 '
         f'<strong>{cr.get("n_cases", 0)}건</strong></p>'
         f'{mono}{body}'
-        '<p class="qcross-note">같은 질문에서 2곳 이상 AI의 인용 목록에 똑같은 상업·블로그(커뮤니티·상업·중개·자사) 도메인이 들어간 경우입니다. 공공·공식·언론 도메인은 제외합니다.</p>'
+        f'<p class="qcross-note">같은 질문에서 2곳 이상 AI의 인용 목록에 똑같은 상업·블로그(커뮤니티·상업·중개·자사) 도메인이 들어간 경우입니다. 공공·공식·언론 도메인은 제외합니다.{src}</p>'
         '</section>'
     )
 
@@ -911,7 +911,7 @@ def render_reprompt(q):
 
 
 # ------------------------------------------------------------------ 4차 신기능 ② 예약 전날 밤 체크카드 (PNG 저장)
-def render_checkcard(q, S):
+def render_checkcard(q, S, root=""):
     cat_key = q["category_key"]
     cat_name = S["categories"][cat_key]["name"]
     cq = call_questions(cat_key)
@@ -934,6 +934,9 @@ def render_checkcard(q, S):
         f'<p class="cc-fallback-label">전화로 물어볼 3가지 <span>· {esc(cat_name)}</span></p>'
         f'<ol class="cc-q-list">{qlist}</ol>'
         f'<p class="cc-official">공식 확인처: {llist}</p>'
+        f'<p class="cc-source">이 수치의 원본: <a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>'
+        + ('' if root else f' · <a href="q/{esc(q["slug"])}/index.html">이 질문 단독 리포트</a>')
+        + f' · <a href="{root}c/{esc(cat_key)}/index.html">{esc(cat_name)} 분야 리포트</a></p>'
         '</div>'
         '<noscript><p class="note">PNG 체크카드 저장은 자바스크립트가 필요합니다. 위 3가지 질문은 그대로 사용할 수 있습니다.</p></noscript>'
         '</section>'
@@ -1030,396 +1033,10 @@ def render_simulator_section(S):
         <p class="note">토글을 누르면 이 영역이 실시간으로 다시 계산됩니다(자바스크립트 필요). 아래는 한 가지 조건만 눌렀을 때의 정적 비교입니다.</p>
         {static_table}
       </div>
+      <p class="note sim-src">기준: GenRank.com 실측 인용 {tot:,}건 · 측정 주 {esc(S["meta"]["week_start"])} · <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com 원본 ↗</a> · <a href="about/index.html#api">GenRank API v2 경로·방법론</a></p>
       <noscript><p class="note">반박 효과 시뮬레이터의 실시간 계산은 자바스크립트가 필요합니다. 아래 표는 조건별 정적 비교입니다.</p></noscript>
     </div>
   </section>
-'''
-
-
-# ------------------------------------------------------------------ 5차: AI 추천 법정
-# 여섯 대표 사건 칩(대중적·생활 밀착) — index.html 첫 화면에 그대로 노출
-COURT_CHIPS = [
-    ("치과(사랑니)", "services-health-dental", "national", "health-dental-best-wisdom-tooth"),
-    ("보험 가입", "services-financial-insurance", "national", "financial-insurance-best-general"),
-    ("수학학원", "services-education-math", "national", "education-math-best-high-school-sat"),
-    ("변호사 선임", "services-legal-personal-injury", "national", "lawyers-car-accident-compensation-claims-ko"),
-    ("피부과·성형", "services-health-dermatology", "national", "health-dermatology-best-acne-scars"),
-    ("천안 동네 치과", "services-health-dental", "cheonan", "services-health-dental--cheonan"),
-]
-# 실측 판정(도장) — 공공·공식 비율 기준. 유죄(레드) / 집행유예(앰버) / 무죄(그린)
-COURT_VERDICTS = {
-    "guilty": {"stamp": "유죄", "actual": "광고·블로그 의존", "vote": "유죄 — 광고·블로그 의존", "rule": "공공·공식 5% 미만"},
-    "hold": {"stamp": "집행유예", "actual": "편향 주의", "vote": "보류 — 추가 확인 필요", "rule": "공공·공식 5% 이상 20% 미만"},
-    "innocent": {"stamp": "무죄", "actual": "근거 충분", "vote": "무죄 — 근거 충분", "rule": "공공·공식 20% 이상"},
-}
-
-
-def court_verdict(official):
-    """공공·공식 비율 → 실측 판정 키(guilty/hold/innocent). app.js courtVerdict()와 동일."""
-    o = float(official or 0)
-    if o >= VERDICT_GOOD:
-        return "innocent"
-    if o >= VERDICT_WARN:
-        return "hold"
-    return "guilty"
-
-
-def _has_batchim(word):
-    w = (word or "").strip()
-    if not w:
-        return False
-    code = ord(w[-1])
-    if 0xAC00 <= code <= 0xD7A3:
-        return (code - 0xAC00) % 28 != 0
-    return False
-
-
-def obj_p(word):
-    return (word or "") + ("을" if _has_batchim(word) else "를")
-
-
-def court_genrank_entity_url(slug):
-    from urllib.parse import quote
-    return "https://www.genrank.com/ko-kr/e/" + quote(str(slug or ""), safe="")
-
-
-def court_default_q(S):
-    if "health-dental-best-wisdom-tooth" in S["questions"]:
-        return S["questions"]["health-dental-best-wisdom-tooth"]
-    return next(iter(S["questions"].values()))
-
-
-def court_witnesses(q):
-    """증인 카드 6장 데이터 — GenRank.com 응답 원문(assets/q/{slug}.json)의 응답에서 계산."""
-    out = []
-    for i, r in enumerate(q.get("responses") or []):
-        top3 = r.get("top3") or []
-        top1 = top3[0] if top3 else None
-        top1_slug = None
-        if top1:
-            for e in (r.get("entities") or []):
-                if e.get("name") == top1 and e.get("slug"):
-                    top1_slug = e.get("slug")
-                    break
-            if not top1_slug and (r.get("entities") or []):
-                top1_slug = r["entities"][0].get("slug")
-        out.append({
-            "no": i + 1, "ko": r.get("ko") or r.get("name") or "", "weight_pct": r.get("weight_pct"),
-            "status": r.get("status") or "ok", "top1": top1, "top1_slug": top1_slug,
-            "n_citations": r.get("n_citations") or 0, "official_pct": r.get("official_pct"),
-            "commercial_pct": r.get("commercial_pct"), "top_domain": r.get("top_domain"),
-            "top_domain_share": r.get("top_domain_share"), "bucket_counts": r.get("bucket_counts") or {},
-        })
-    return out
-
-
-def court_witness_card(w, q):
-    no = f'{w["no"]:02d}'
-    h = [f'<li class="witness-card" data-witness="{w["no"]}">']
-    h.append(f'<div class="witness-head"><span class="witness-no">증인 {no}</span><span class="witness-name">{esc(w["ko"])}</span>'
-             f'<span class="witness-w">가중치 {w["weight_pct"]}%</span></div>')
-    if w["status"] != "ok":
-        h.append('<p class="witness-top"><span class="w-top-label">1순위 지명</span><span class="w-top-none">응답 없음</span></p>')
-        h.append(f'<p class="witness-say">이 질문에 {esc(w["ko"])} 응답은 비어 있었습니다(GenRank.com 기록 상태: {esc(str(w["status"]))}).</p>')
-    else:
-        if w["top1"]:
-            h.append(f'<p class="witness-top"><span class="w-top-label">1순위 지명</span>{esc(w["top1"])}</p>')
-            h.append(f'<p class="witness-say">“이 질문의 1순위로 {esc(obj_p(w["top1"]))} 지명했습니다.”</p>')
-        else:
-            h.append('<p class="witness-top"><span class="w-top-label">1순위 지명</span><span class="w-top-none">없음 — 업체 이름 없이 답변</span></p>')
-            h.append('<p class="witness-say">“이 답변에는 업체 이름이 나오지 않았습니다.”</p>')
-        vk = verdict(w["official_pct"] if w["official_pct"] is not None else 0)[0]
-        chips = [f'<span class="chip">인용 {w["n_citations"]}건</span>']
-        if w["n_citations"]:
-            chips.append(f'<span class="chip {CHIP_CLASS[vk]}">공공·공식 {w["official_pct"]}%</span>')
-            chips.append(f'<span class="chip">상업·블로그 {w["commercial_pct"]}%</span>')
-        h.append('<div class="witness-chips">' + "".join(chips) + '</div>')
-        if w["n_citations"]:
-            h.append(stackbar(w["bucket_counts"], w["n_citations"], "gauge-sm"))
-        dom = (f'<p class="witness-dom">최다 인용 <strong>{esc(w["top_domain"])}</strong> {w["top_domain_share"]}% · 인용 {w["n_citations"]}건</p>'
-               if w.get("top_domain") else '<p class="witness-dom">인용 출처가 기록되지 않았습니다.</p>')
-        h.append(dom)
-    src = [f'<a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>']
-    if w.get("top1_slug"):
-        src.append(f'<a class="witness-entity" href="{esc(court_genrank_entity_url(w["top1_slug"]))}" target="_blank" rel="noopener">{esc(w["top1"])} GenRank 페이지 ↗</a>')
-    h.append('<p class="witness-src">' + "".join(src) + '</p>')
-    h.append('</li>')
-    return "".join(h)
-
-
-def court_evidence(q):
-    """결정적 증거 3종 — 모두 그 질문의 GenRank.com 실측 인용에서 계산."""
-    s = q["summary"]; b = s.get("buckets") or {}; shares = s.get("shares") or {}
-    total = s.get("total_citations") or 0
-    cr = q.get("cross") or {}
-    cases = cr.get("cases") or []
-    qurl = q["genrank_url"]
-    pub = b.get("public", 0); off = s.get("official_share", 0.0)
-    comm = b.get("community", 0); comm_share = shares.get("community", 0.0)
-    remain = total - comm
-    items = []
-
-    # 증거 1 — 교차 오염 도메인 폭로
-    if cases:
-        c0 = cases[0]
-        body = (f'같은 질문에서 서로 다른 AI가 같은 상업·블로그 도메인을 동시에 인용했습니다 — '
-                f'<strong>{esc(c0["domain"])}</strong>({esc(short(c0["bucket"]))}) AI <strong>{c0["n_models"]}곳</strong>'
-                f'({esc(" · ".join(c0["models"]))}) · 인용 {c0["count"]}건(이 질문 인용의 {c0["share"]}%).')
-        if len(cases) > 1:
-            more = ", ".join(f'{esc(c["domain"])} AI {c["n_models"]}곳({c["count"]}건)' for c in cases[1:4])
-            body += f'<br>함께 걸린 도메인: {more}.'
-        summ = f'교차 오염 {cr.get("n_cases", len(cases))}건 — {c0["domain"]} AI {c0["n_models"]}곳 동시 인용'
-    else:
-        body = ('이 질문에서는 2곳 이상 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우가 없었습니다(교차 오염 0건). '
-                '대신 다른 증거를 확인하세요.')
-        summ = '교차 오염 0건'
-    items.append({"key": "cross", "no": 1, "title": "교차 오염 도메인 폭로", "summary": summ, "body": body,
-                  "link": f'<a href="{esc(qurl)}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>'})
-
-    # 증거 2 — 블로그·카페 증발 시뮬레이션
-    cd = Counter()
-    for r in q.get("responses") or []:
-        if r.get("status") != "ok":
-            continue
-        for c in r.get("citations") or []:
-            if c.get("bucket") == "community":
-                cd[c["domain"]] += 1
-    top_comm = ", ".join(f"{d} {n}건" for d, n in cd.most_common(3))
-    body = (f'블로그·카페·SNS 인용 <strong>{comm}건({comm_share}%)</strong>을 모두 빼면 <strong>{remain}건</strong>만 남습니다. '
-            f'남는 인용 중 공공·공식은 <strong>{pub}건({off}%)</strong>입니다.')
-    if top_comm:
-        body += f'<br>증발하는 대표 도메인: {esc(top_comm)}.'
-    summ = f'블로그·카페 {comm}건({comm_share}%) 증발 → {remain}건 생존'
-    items.append({"key": "vanish", "no": 2, "title": "블로그·카페 증발 시뮬레이션", "summary": summ, "body": body,
-                  "link": f'<a href="{esc(qurl)}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>'})
-
-    # 증거 3 — 공공·공식 인용 0건 폭로
-    named = 0; backed = 0
-    for r in q.get("responses") or []:
-        if r.get("status") != "ok":
-            continue
-        if not (r.get("top3") or []):
-            continue
-        named += 1
-        if ((r.get("bucket_counts") or {}).get("public") or 0) > 0:
-            backed += 1
-    if pub == 0:
-        body = (f'공공·공식기관 인용이 <strong>0건</strong>입니다! 1순위를 지명한 AI {named}곳 중 공공·공식 자료로 '
-                f'뒷받침된 답변은 <strong>{backed}곳</strong>입니다.')
-        summ = '공공·공식 인용 0건'
-    else:
-        body = (f'공공·공식기관 인용은 <strong>{pub}건({off}%)</strong>뿐입니다. 1순위를 지명한 AI {named}곳이 민 곳 중 '
-                f'공공·공식 인용으로 뒷받침된 답변은 <strong>{backed}곳</strong>입니다. 나머지 인용은 상업·블로그 {s.get("commercial_share", 0.0)}%입니다.')
-        summ = f'공공·공식 {pub}건({off}%) · 1순위 뒷받침 {backed}/{named}곳'
-    items.append({"key": "zeropub", "no": 3, "title": "공공·공식 인용 0건 폭로", "summary": summ, "body": body,
-                  "link": f'<a href="{esc(qurl)}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>'})
-    return items
-
-
-def court_evidence_card(ev):
-    return (
-        f'<li class="evidence-card" data-evidence-card="{esc(ev["key"])}" hidden>'
-        f'<div class="ev-head"><span class="ev-no">증거 {ev["no"]}</span><h4 class="ev-title">{esc(ev["title"])}</h4>'
-        f'<span class="ev-adopted">증거 채택</span></div>'
-        f'<p class="ev-body">{ev["body"]}</p>'
-        f'<p class="ev-body ev-src">{ev["link"]}</p>'
-        '</li>'
-    )
-
-
-def court_dist(S):
-    cnt = Counter(court_verdict(q["summary"]["official_share"]) for q in S["questions"].values())
-    innocent_q = None
-    for q in S["questions"].values():
-        if court_verdict(q["summary"]["official_share"]) == "innocent":
-            innocent_q = q
-            break
-    return cnt, innocent_q
-
-
-def render_court(S):
-    """첫 화면 — 법정 히어로(피고석 + 사건 선택) + 3단계 재판 흐름 + 내 판결 기록장(SSR 기본 = 사랑니 치과)."""
-    meta = S["meta"]; ov = S["overall"]
-    q = court_default_q(S)
-    slug = q["slug"]
-    s = q["summary"]
-    cat = S["categories"][q["category_key"]]
-    reg = S["regions"].get(q["region_slug"]) if q.get("region_slug") else None
-    cv = court_verdict(s["official_share"]); cvd = COURT_VERDICTS[cv]
-    wk_next = next_week_start(meta["week_start"])
-    models = meta["models"]
-
-    # 사건 선택 칩 6개
-    chips = []
-    for label, ck, rg, qs in COURT_CHIPS:
-        if qs not in S["questions"]:
-            continue
-        active = " is-active" if qs == slug else ""
-        chips.append(f'<button type="button" class="case-chip{active}" data-case-q="{esc(qs)}" data-case-cat="{esc(ck)}" data-case-region="{esc(rg)}">{esc(label)}</button>')
-
-    # 사건 74개 드롭다운 (분야별 전국 + 지역별)
-    optgroups = []
-    for ck, c in S["categories"].items():
-        opts = "".join(f'<option value="{esc(os_slug)}"{" selected" if os_slug == slug else ""}>{esc(S["questions"][os_slug]["text"])}</option>'
-                       for os_slug in c["question_slugs"] if os_slug in S["questions"])
-        if opts:
-            optgroups.append(f'<optgroup label="{esc(c["name"])}">{opts}</optgroup>')
-    for rk, r in S["regions"].items():
-        opts = []
-        for ck, m in r.get("categories", {}).items():
-            if m.get("available") and m.get("slug") in S["questions"]:
-                os_slug = m["slug"]
-                opts.append(f'<option value="{esc(os_slug)}"{" selected" if os_slug == slug else ""}>{esc(S["questions"][os_slug]["text"])}</option>')
-        if opts:
-            optgroups.append(f'<optgroup label="{esc(r["label_full"])} 지역">{"".join(opts)}</optgroup>')
-    case_select = "".join(optgroups)
-
-    # 피고 AI 6곳 자리표시
-    seats = []
-    for m in models:
-        short = (m.get("short") or "").upper()
-        ava = {"gpt": "GPT", "naver_brief": "NB", "claude": "CL", "gemini": "GM", "google": "GO", "naver_tab": "NT"}.get(m.get("short"), (m.get("ko") or "AI")[:2])
-        seats.append(f'<li class="seat"><span class="seat-ava" aria-hidden="true">{esc(ava)}</span>{esc(m["ko"])}<span class="seat-w">{m["weight_pct"]}%</span></li>')
-
-    # 증인 카드 6장(정적 SSR — 기본 사건)
-    witnesses = court_witnesses(q)
-    w_cards = "".join(court_witness_card(w, q) for w in witnesses)
-    named = sum(1 for w in witnesses if w["status"] == "ok" and w["top1"])
-    w_summary = (f'증언 대조: AI 6곳 중 {named}곳이 1순위를 지명 · 1순위가 {max(1, s["distinct_top1"])}곳으로 갈림 · '
-                 f'인용 {s["total_citations"]}건 중 공공·공식 {s["official_share"]}% 대 상업·블로그 {s["commercial_share"]}%')
-
-    # 증거 3종(정적 SSR — 숨김)
-    evs = court_evidence(q)
-    ev_cards = "".join(court_evidence_card(ev) for ev in evs)
-
-    cnt, innocent_q = court_dist(S)
-    innocent_note = (f'무죄는 “{esc(innocent_q["text"])}” 1건뿐입니다.' if innocent_q else "") 
-
-    case_label = (f'{reg["label_full"]} 지역' if reg else "전국") + f' · {cat["name"]}'
-    cal_dt = wk_next.replace("-", "")
-    cal_href = ("https://calendar.google.com/calendar/render?action=TEMPLATE&text="
-                + "AI+%EC%B6%94%EC%B2%9C+%EB%B2%95%EC%A0%95+%EC%9E%AC%EC%8B%AC+%EC%9D%BC%EC%A0%95"
-                + f"&dates={cal_dt}T000000Z/{cal_dt}T003000Z"
-                + "&details=" + "%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC%EA%B0%80+%EC%97%B4%EB%A6%AC%EB%A9%B4+%EA%B0%99%EC%9D%80+%EC%82%AC%EA%B1%B4%EC%9D%84+%EB%8B%A4%EC%8B%9C+%EC%9E%AC%ED%8C%90(%EC%9E%AC%EC%8B%AC)%ED%95%B4+%EB%B3%B4%EC%84%B8%EC%9A%94.+AI+%EC%B6%94%EC%B2%9C+%EB%B2%95%EC%A0%95")
-
-    stamp_label = f'실측 판정: {cvd["stamp"]} — {cvd["actual"]}'
-    vote_btn = []
-    for k, cls in (("guilty", "verdict-guilty"), ("hold", "verdict-hold"), ("innocent", "verdict-innocent")):
-        vd = COURT_VERDICTS[k]
-        vote_btn.append(f'<button type="button" class="verdict-btn {cls}" data-verdict="{k}"><span class="vb-key">{esc(vd["stamp"] if k != "hold" else "보류")}</span>'
-                        f'<span class="vb-sub">{esc(vd["vote"].split("— ")[1] if k != "hold" else "추가 확인 필요")}</span></button>')
-
-    return f'''
-<section class="court" id="court" aria-labelledby="court-title">
-  <div class="court-top">
-    <p class="eyebrow">AI 추천 법정 · AI 6곳 증언 대조·국민 판결소 · GenRank.com 실측 · 측정 주 {esc(meta["week_start"])}</p>
-    <h1 class="court-title" id="court-title">AI 추천 믿고 돈 써도 될까? <span class="ct-sub">피고석에 세운 AI 6곳, <span class="ct-red">유죄</span>일까 <span class="ct-green">무죄</span>일까</span></h1>
-    <p class="court-lead">사건을 고르고 <strong>재판 개정</strong>을 누르면 AI 6곳의 엇갈린 증언과 결정적 증거를 10초 안에 듣고, 직접 판결을 내려 <strong>공유용 판결문 PNG</strong>를 받아 갑니다.</p>
-  </div>
-
-  <div class="case-bar">
-    <div class="case-chips" role="group" aria-label="대표 사건 6개 빠른 선택">{''.join(chips)}</div>
-    <div class="case-select-wrap"><label class="sr-only" for="case-select">사건 {ov["n_questions"]}개 전체에서 고르기</label>
-      <select id="case-select" aria-label="사건 {ov["n_questions"]}개 전체에서 고르기"><option value="">사건 {ov["n_questions"]}개 전체에서 고르기…</option>{case_select}</select></div>
-  </div>
-
-  <div class="court-grid">
-    <div class="defendant" id="defendant" data-slug="{esc(slug)}">
-      <div class="defendant-head"><span class="dock-tag">피고석</span><span class="dock-case" id="dock-case">사건번호 2026-1220 · {esc(case_label)}</span></div>
-      <p class="defendant-charge" id="dock-charge">“{esc(q["text"])}”<span class="charge-sub">— AI 6곳의 추천, 믿고 돈 써도 되는가</span></p>
-      <ul class="seat-row" aria-label="피고 AI 6곳">{''.join(seats)}</ul>
-      <div class="defendant-verdict">
-        <div class="stamp stamp-{cv}" id="court-stamp" role="img" aria-label="{esc(stamp_label)}"><span class="stamp-key">실측 판정</span><span class="stamp-word">{esc(cvd["stamp"])}</span><span class="stamp-sub">{esc(cvd["actual"])}</span></div>
-        <dl class="defendant-facts">
-          <div><dt>공공·공식 인용</dt><dd class="num off-num">{s["official_share"]}%</dd></div>
-          <div><dt>상업·블로그 인용</dt><dd class="num com-num">{s["commercial_share"]}%</dd></div>
-          <div><dt>인용 URL</dt><dd class="num">{s["total_citations"]}건</dd></div>
-        </dl>
-      </div>
-      <div class="defendant-actions">
-        <button type="button" class="btn btn-primary btn-lg court-start" id="court-start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M7 7l-3 7h6L7 7zM17 7l-3 7h6l-3-7zM8 21h8"/></svg>재판 개정 — AI 6곳 증언 듣기</button>
-        <a class="court-src" id="dock-src" href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>
-      </div>
-      <p class="court-note">측정 주 {esc(meta["week_start"])} 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · 판정 기준: {esc(cvd["rule"])} = {esc(cvd["stamp"])} · AI 추천 결과는 품질·판매 순위가 아닙니다</p>
-    </div>
-
-    <div class="court-docket" id="court-docket">
-      <div><p class="kicker">이번 주 법정 기록 · 74개 사건 실측 분포</p><h2>유죄 {cnt.get("guilty", 0)} · 집행유예 {cnt.get("hold", 0)} · 무죄 {cnt.get("innocent", 0)}</h2></div>
-      <ul class="docket-dist">
-        <li class="dist-guilty"><span class="dist-n num">{cnt.get("guilty", 0)}</span><span class="dist-l">유죄 · 광고·블로그 의존</span></li>
-        <li class="dist-hold"><span class="dist-n num">{cnt.get("hold", 0)}</span><span class="dist-l">집행유예 · 편향 주의</span></li>
-        <li class="dist-innocent"><span class="dist-n num">{cnt.get("innocent", 0)}</span><span class="dist-l">무죄 · 근거 충분</span></li>
-      </ul>
-      <p class="note">질문 {ov["n_questions"]}개 · AI 6곳 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건을 같은 규칙(공공·공식 5%·20%)으로 판정했습니다. {innocent_note} 출처 <a href="https://www.genrank.com/ko-kr/contest" target="_blank" rel="noopener">GenRank.com</a></p>
-      <a class="btn btn-ghost btn-sm" href="#verdict-record">내 판결 기록장 보기 ↓</a>
-    </div>
-  </div>
-
-  <div class="court-flow" id="court-flow" data-step="0" data-slug="{esc(slug)}">
-    <ol class="court-steps" aria-label="재판 진행 단계">
-      <li class="court-step" data-step-ind="1"><span class="step-no">1</span>증인 심문</li>
-      <li class="court-step" data-step-ind="2"><span class="step-no">2</span>결정적 증거</li>
-      <li class="court-step" data-step-ind="3"><span class="step-no">3</span>배심원 판결</li>
-    </ol>
-    <p class="court-idle" id="court-idle">아직 재판이 열리지 않았습니다 — 위의 <strong>[재판 개정 — AI 6곳 증언 듣기]</strong>를 누르면 ① 증인 심문 → ② 결정적 증거 → ③ 배심원 판결이 10초 안에 이어집니다.</p>
-    <div class="court-slow" id="court-slow" role="status" hidden>응답이 3초 이상 지연되고 있습니다… 잠시만 기다려 주세요. 12초까지 응답이 없으면 오류 안내와 함께 저장된 스냅샷으로 계속 재판합니다.</div>
-    <div class="court-error" id="court-error" role="alert" hidden></div>
-
-    <section class="flow-step" id="court-step-1" data-step-panel="1" hidden>
-      <div class="flow-head"><h3>① 증인 심문 — AI 6곳의 1순위 추천과 인용 출처</h3>
-        <p class="note">GenRank.com이 같은 질문을 AI 6곳에 던져 받은 실제 답변입니다. 증인마다 원본 페이지 링크가 붙어 있습니다. · <a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a></p></div>
-      <ol class="witness-list" id="witness-list">{w_cards}</ol>
-      <div class="flow-nav"><span class="flow-summary" id="witness-summary">{esc(w_summary)}</span>
-        <button type="button" class="btn btn-primary" id="court-to-evidence" data-court-next="2">반대 신문 — 결정적 증거 제출 →</button></div>
-    </section>
-
-    <section class="flow-step" id="court-step-2" data-step-panel="2" hidden>
-      <div class="flow-head"><h3>② 결정적 증거 제출 — 반대 신문</h3>
-        <p class="note">버튼을 누르면 이 사건의 GenRank.com 실측 데이터가 법정 증거물로 채택됩니다.</p></div>
-      <div class="evidence-btns" role="group" aria-label="결정적 증거 제출">
-        <button type="button" class="evidence-btn" data-evidence="cross">[증거 1] 교차 오염 도메인 폭로</button>
-        <button type="button" class="evidence-btn" data-evidence="vanish">[증거 2] 블로그·카페 증발 시뮬레이션</button>
-        <button type="button" class="evidence-btn" data-evidence="zeropub">[증거 3] 공공·공식 인용 0건 폭로</button>
-      </div>
-      <ol class="evidence-list" id="evidence-list">{ev_cards}</ol>
-      <div class="flow-nav"><span class="flow-summary" id="evidence-summary">제출된 증거 0/3</span>
-        <button type="button" class="btn btn-primary" id="court-to-verdict" data-court-next="3">배심원 판결 내리기 →</button></div>
-    </section>
-
-    <section class="flow-step" id="court-step-3" data-step-panel="3" hidden>
-      <div class="flow-head"><h3>③ 배심원 판결 — 당신의 판결은?</h3>
-        <p class="note">증언과 증거를 듣고 직접 판결을 내리면, 실측 판정과 일치하는지 보여 주고 공유용 판결문 PNG를 만들어 드립니다.</p></div>
-      <div class="verdict-btns" role="group" aria-label="판결 선택">{''.join(vote_btn)}</div>
-      <div class="verdict-result" id="verdict-result" hidden aria-live="polite"></div>
-      <div class="verdict-doc" id="verdict-doc" hidden>
-        <div class="verdict-doc-head"><div><p class="kicker">사건 판결문 · 3초 공유 짤</p><h3 class="verdict-doc-title" id="verdict-doc-title">제2026-1220호 판결문</h3></div>
-          <div class="format-toggle" role="group" aria-label="판결문 비율">
-            <button type="button" class="fmt-btn is-active" data-fmt="feed">4:5 인스타·카톡 (1080×1350)</button>
-            <button type="button" class="fmt-btn" data-fmt="story">9:16 스토리 (1080×1920)</button>
-          </div></div>
-        <div class="verdict-canvas-wrap"><canvas id="verdict-canvas" width="1080" height="1350" aria-label="사건 판결문 PNG 미리보기"></canvas></div>
-        <div class="verdict-actions">
-          <button type="button" class="btn btn-primary" id="vd-download">판결문 PNG 저장</button>
-          <button type="button" class="btn btn-ghost" id="vd-copy">공유 문구 복사</button>
-          <button type="button" class="btn btn-ghost" id="vd-appeal">항소장(반박 재질문) 복사</button>
-          <button type="button" class="btn btn-ghost" id="vd-again">다른 사건으로 재판 열기</button>
-        </div>
-        <p class="vd-share-line" id="vd-share-line"></p>
-      </div>
-    </section>
-  </div>
-
-  <section class="verdict-record" id="verdict-record" aria-labelledby="verdict-record-title">
-    <div class="vr-head"><div><p class="kicker">내 판결 기록장 · 이 브라우저에만 저장</p><h2 id="verdict-record-title">내 판결 기록과 다음 주 재심</h2></div><span class="vr-count" id="vr-count">0건</span></div>
-    <div class="vr-stats" id="vr-stats">
-      <div class="vr-stat"><b class="num">0</b><span>내가 판결한 사건</span></div>
-      <div class="vr-stat"><b class="num">0%</b><span>내 판결의 실측 일치율</span></div>
-      <div class="vr-stat"><b class="num">—</b><span>내가 내린 유죄 판결</span></div>
-    </div>
-    <ul class="vr-list" id="vr-list"><li class="empty-state"><p class="empty-title">아직 내린 판결이 없습니다</p><p class="empty-body">위에서 재판을 열어 AI 6곳의 증언과 증거를 듣고, 유죄·보류·무죄 중 하나로 판결해 보세요. 판결은 이 브라우저에만 저장됩니다.</p><div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" data-court-jump="court">재판 개정하러 가기</button></div></li></ul>
-    <p class="vr-note">※ 다른 사람의 투표 수는 만들지 않습니다 — 이 기록장은 <strong>이 브라우저(localStorage)</strong>에 저장된 내 판결만 집계합니다. 위 ‘이번 주 법정 기록’은 GenRank.com 실측 {ov["n_questions"]}개 사건의 판정 분포입니다. · 다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong>에 새 측정이 시작되면 같은 사건을 다시 재판(재심)해 변화를 확인하세요. <a class="btn btn-ghost btn-sm" id="vr-cal" href="{cal_href}" target="_blank" rel="noopener">재심 일정 캘린더에 넣기</a><button type="button" class="btn btn-ghost btn-sm" id="vr-text">기록 텍스트 복사</button><button type="button" class="btn btn-ghost btn-sm" id="vr-json">JSON 내보내기</button></p>
-  </section>
-</section>
 '''
 
 
@@ -1464,7 +1081,7 @@ def build_home(S):
     rows = []
     for k, c in cats.items():
         s = c["summary"]
-        rows.append(f'<tr><td><a href="c/{esc(k)}/index.html">{esc(c["name"])}</a></td>'
+        rows.append(f'<tr><td><a href="c/{esc(k)}/index.html">{esc(c["name"])}</a><span class="sub"><a href="https://www.genrank.com/ko-kr/c/{esc(k)}" target="_blank" rel="noopener">GenRank.com 원본 ↗</a></span></td>'
                     f'<td class="r">{s["n_questions"]}</td><td class="r">{s["total_citations"]}</td>'
                     f'<td class="r {"ok" if s["official_share"] >= 5 else "low" if s["official_share"] == 0 else ""}">{s["official_share"]}%</td>'
                     f'<td class="r">{s["commercial_share"]}%</td><td class="r">{s["naver_share"]}%</td>'
@@ -1517,25 +1134,38 @@ def build_home(S):
         '<div class="empty-actions"><button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="{esc(sample_slug)}">'
         f'＋ “{esc(sample_text)}” 담아보기 · 공공·공식 {sample_os}% 대 상업·블로그 {sample_cs}%</button></div></li>')
 
-    court_html = render_court(S)
-
     body = f'''
 <div class="wrap">
   <div class="week-banner" id="week-banner" role="status" hidden></div>
-  {court_html}
-
-  <section class="section archive-head" id="archive">
-    <div class="section-head"><p class="eyebrow">법정 자료실 — 보조 섹션</p><h2>재판을 뒷받침하는 검증 도구</h2>
-      <p class="lede">첫 화면의 법정은 이 자료들 위에서 돌아갑니다. 내가 받은 AI 답변을 피고석에 세우거나, 질문 {ov["n_questions"]}개를 골라 상세 기록을 보고, 반박 재질문·체크카드·반박 효과를 직접 계산해 보세요.</p></div>
-    <nav class="archive-nav" aria-label="자료실 바로 가기"><a href="#archive-audit">복붙 즉시 감별</a><a href="#archive-desk">질문별 상세 기록</a><a href="#archive-gamham">내 관심 질문함</a><a href="#archive-live">실시간 API v2</a><a href="#archive-cross">교차 오염 탐지</a><a href="#archive-timeline">10주 시계열</a><a href="#archive-sim">반박 효과 시뮬레이터</a><a href="#categories">분야별</a><a href="#regions">지역별</a></nav>
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="hero-main">
+        <p class="eyebrow">AI 추천 감별기 · 사랑니 발치 예약 전날 밤 · GenRank.com 실측 · 측정 주 {esc(meta["week_start"])}</p>
+        <h1 class="hero-title">사랑니 발치 예약 전날 밤, AI가 추천한 치과는 <span class="hl-bad">광고·블로그</span>일까 <span class="hl-good">공식 근거</span>일까</h1>
+        <p class="hero-sub">내일 아침 예약한 치과를 ChatGPT·네이버 AI가 블로그·중개 플랫폼을 근거로 추천했는지 인용 {default_q["summary"]["total_citations"]}건을 10초 만에 감별하고, <strong>다시 물을 반박 재질문 3종</strong>과 <strong>내일 전화로 물어볼 3가지 체크카드 PNG</strong>를 받아 가세요. 다른 상황은 아래 칩으로 바꿔 볼 수 있습니다.</p>
+        {audit_html}
+        {scenarios_html}
+        <p class="hero-meta">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · AI 6곳 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건 — 공공·공식 {ov["official_share"]}% 대 상업·블로그 {ov["commercial_share"]}% · 질문 {ov["n_questions"]}개 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건 · <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com 원본</a> · <a href="about/index.html">방법론과 분류 기준</a></p>
+      </div>
+      <aside class="hero-side">
+        <div class="gamham" id="gamham" aria-labelledby="gamham-title">
+          <div class="gamham-head">
+            <div><p class="kicker">내 감별함 · 관심 질문 저장</p><h2 id="gamham-title">일요일에 다시 열어볼 질문</h2></div>
+            <span class="gamham-count" id="gamham-count">0개</span>
+          </div>
+          <p class="gamham-next" id="gamham-next">다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong> — 저장해 두면 그날 새 수치와 나란히 비교하고 일정에도 넣어 드립니다.</p>
+          <ul class="gamham-list" id="gamham-list">{gamham_empty}</ul>
+          <div class="gamham-actions">
+            <a class="btn btn-ghost btn-sm" id="gamham-cal" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=GenRank+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%EC%9E%AC%ED%99%95%EC%9D%B8&amp;dates={esc(wk_next.replace("-", ""))}T000000Z/{esc(wk_next.replace("-", ""))}T003000Z&amp;details=%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC+GenRank.com+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%ED%99%95%EC%9D%B8" target="_blank" rel="noopener">일요일 재확인 일정 넣기</a>
+            <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-json">JSON 내보내기</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-txt">텍스트 복사</button>
+          </div>
+        </div>
+      </aside>
+    </div>
   </section>
 
-  <section class="archive-block" id="archive-audit">
-    {audit_html}
-    {scenarios_html}
-  </section>
-
-  <section class="desk archive-block" id="desk">
+  <section class="desk" id="desk">
     <div class="desk-head">
       <div><p class="eyebrow">감별 데스크</p><h2>분야·지역·질문을 골라 실시간으로 감별하기</h2></div>
       <span class="desk-meta">측정 주 {esc(meta["week_start"])} 시작 · 방법론 v{esc(meta["methodology_version"])} · 출처 GenRank.com</span>
@@ -1567,31 +1197,15 @@ def build_home(S):
           <button type="button" class="btn btn-quiet" id="live-forget">키 지우기</button>
         </div>
       </div>
-      <div class="slow-notice" id="live-slow" role="status" hidden>응답이 3초 이상 지연되고 있습니다… 잠시만 기다려 주세요. 12초까지 응답이 없으면 오류 안내와 함께 저장된 스냅샷으로 계속 재판합니다.</div>
       <div id="live-status" class="live-status" role="status" aria-live="polite"></div>
+      <div class="slow-notice" id="live-slow" role="status" hidden>응답이 3초 이상 지연되고 있습니다… 잠시만 기다려 주세요. 12초까지 응답이 없으면 오류 카드와 [다시 시도]·[검증된 스냅샷으로 계속 보기] 버튼을 띄우고, 화면은 저장된 스냅샷을 그대로 유지합니다.</div>
       <div id="live-result" class="live-result" hidden></div>
     </section>
   </section>
 
-  <section class="archive-block" id="archive-gamham" aria-label="내 관심 질문함">
-    <div class="gamham" id="gamham" aria-labelledby="gamham-title">
-      <div class="gamham-head">
-        <div><p class="kicker">내 관심 질문함 · 관심 질문 저장</p><h2 id="gamham-title">일요일에 다시 열어볼 질문</h2></div>
-        <span class="gamham-count" id="gamham-count">0개</span>
-      </div>
-      <p class="gamham-next" id="gamham-next">다음 측정 주 <strong>{esc(wk_next)} (일) 00:00 KST</strong> — 저장해 두면 그날 새 수치와 나란히 비교하고 일정에도 넣어 드립니다.</p>
-      <ul class="gamham-list" id="gamham-list">{gamham_empty}</ul>
-      <div class="gamham-actions">
-        <a class="btn btn-ghost btn-sm" id="gamham-cal" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=AI+%EC%B6%94%EC%B2%9C+%EB%B2%95%EC%A0%95+%EA%B0%90%EB%B3%84+%EA%B2%B0%EA%B3%BC+%EC%9E%AC%ED%99%95%EC%9D%B8&amp;dates={esc(wk_next.replace("-", ""))}T000000Z/{esc(wk_next.replace("-", ""))}T003000Z&amp;details=%EC%83%88+%EC%B8%A1%EC%A0%95+%EC%A3%BC+GenRank.com+%EB%B2%95%EC%A0%95+%EA%B2%B0%EA%B3%BC+%ED%99%95%EC%9D%B8" target="_blank" rel="noopener">일요일 재확인 일정 넣기</a>
-        <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-json">JSON 내보내기</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="gamham-export-txt">텍스트 복사</button>
-      </div>
-    </div>
-  </section>
-
-  <div id="archive-cross">{cross_section}</div>
-  <div id="archive-timeline">{timeline_section}</div>
-  <div id="archive-sim">{simulator_section}</div>
+  {cross_section}
+  {timeline_section}
+  {simulator_section}
 
   <section class="section" id="findings">
     <div class="section-head"><p class="eyebrow">이번 주 감별 요약</p><h2>실측 데이터에서 드러난 네 가지</h2></div>
@@ -1628,10 +1242,9 @@ def build_home(S):
   </section>
 </div>
 '''
-    title = "AI 추천 법정 — AI 6곳 증언 대조·국민 판결소"
-    desc = (f"AI 추천 믿고 돈 써도 될까? 피고석에 세운 AI 6곳의 엇갈린 증언과 결정적 증거를 듣고 직접 유죄·무죄를 판결해 보세요. "
-            f"판결을 내리면 공유용 판결문 PNG(1080×1350)가 3초 만에 나옵니다. GenRank.com 실측 인용 {ov['total_citations']:,}건 기준 공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}% · "
-            f"사건 {ov['n_questions']}개 중 유죄 63·집행유예 10·무죄 1. 측정 주 {meta['week_start']}.")
+    title = "사랑니 발치 예약 전날 밤, AI 추천 치과 믿어도 될까 — AI 추천 감별기"
+    desc = (f"사랑니 발치 예약 전날 밤, ChatGPT·네이버 AI가 추천한 치과를 그대로 믿어도 될까요? GenRank.com 실측 인용 {ov['total_citations']:,}건으로 공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}%를 감별하고 "
+            f"반박 재질문 3종·전화 체크카드 PNG·반박 효과 시뮬레이터를 제공합니다. 측정 주 {meta['week_start']} · 질문 {ov['n_questions']}개 · 분야 12개.")
     html_out = base_page(S, title=title, desc=desc, canonical_path="index.html", og_rel="og/home.png", rel="", body=body,
                          current="home")
     write("index.html", html_out)
@@ -1744,7 +1357,7 @@ def build_category(S, key):
   <section class="summary-card">
     <div>
       <div class="signal-line">{signal_badge(v)}<span class="signal-caption">이 분야 대표 질문 {s["n_questions"]}개의 인용 근거는 <strong>{esc(v[1])}</strong></span></div>
-      <p class="big-figure">공공·공식 <span class="num official">{s["official_share"]}%</span> <span class="vs">대</span> 상업·블로그 <span class="num commercial">{s["commercial_share"]}%</span></p>
+      <p class="big-figure">공공·공식 <span class="num official">{s["official_share"]}%</span> <span class="vs">대</span> 상업·블로그 <span class="num commercial">{s["commercial_share"]}%</span> <a class="src-inline" href="{esc(c["genrank_url"])}" target="_blank" rel="noopener">이 분야 수치 GenRank.com 원본에서 보기 ↗</a></p>
       {stackbar(s["buckets"], s["total_citations"], "gauge-lg")}
       {legend(s["buckets"], s["total_citations"])}
       <p class="note">분야 대표 질문 {s["n_questions"]}개의 응답 인용 URL {s["total_citations"]}건을 감별기 규칙으로 분류한 결과입니다. 출처: GenRank.com, 측정 주 {esc(week)} 시작.</p>
@@ -1791,8 +1404,8 @@ def build_category(S, key):
   {regs_html}
 </div>
 '''
-    title = f"{c['name']} 사건 기록 — AI 6곳 증언 대조·판결 | AI 추천 법정"
-    desc = (f"{c['name']} 분야 질문 {s['n_questions']}개에 대한 AI 6곳의 추천 답변과 인용 출처 {s['total_citations']}건을 법정 증인·증거로 대조. 공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}%, "
+    title = f"{c['name']} AI 추천 근거 감별 — 공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}% | AI 추천 감별기"
+    desc = (f"{c['name']} 분야 질문 {s['n_questions']}개에 대한 AI 6곳의 답변과 인용 출처 {s['total_citations']}건 분석. 공공·공식 {s['official_share']}% vs 상업·블로그 {s['commercial_share']}%, "
             f"네이버 계열 {s['naver_share']}%. 측정 주 {week} · 출처 GenRank.com")
     out = base_page(S, title=title, desc=desc, canonical_path=f"c/{key}/index.html", og_rel=f"og/c-{key}.png", rel=root,
                     body=body, current="cats")
@@ -1809,24 +1422,23 @@ def build_question(S, q):
     crumb = f'<p class="crumb"><a href="{root}index.html">홈</a> › <a href="{root}c/{esc(q["category_key"])}/index.html">{esc(cat["name"])}</a>'
     if reg:
         crumb += f' › <a href="{root}r/{esc(q["region_slug"])}/index.html">{esc(reg["label_full"])}</a>'
-    crumb += ' › 사건 판결문</p>'
-    kicker = f'{"지역 사건" if reg else "사건 판결문"} · {esc(cat["name"])}' + (f' · {esc(reg["label_full"])}' if reg else "")
-    cv = court_verdict(s["official_share"]); cvd = COURT_VERDICTS[cv]
+    crumb += ' › 질문 리포트</p>'
+    kicker = f'{"지역 질문" if reg else "질문 감별"} · {esc(cat["name"])}' + (f' · {esc(reg["label_full"])}' if reg else "")
     body = f'''
 <div class="wrap">
   {crumb}
   <header class="page-head">
     <p class="kicker">{kicker}</p>
     <h1>“{esc(q["text"])}”</h1>
-    <p class="lede">AI 6곳이 이 질문에 내놓은 원문 답변과 실제 인용 출처를 대조했습니다. 인용 {s["total_citations"]}건 중 공공·공식기관 {s["official_share"]}%, 상업·블로그 {s["commercial_share"]}% — 실측 판정은 <strong>{cvd["stamp"]}({cvd["actual"]})</strong>입니다.</p>
+    <p class="lede">AI 6곳이 이 질문에 내놓은 원문 답변과 실제 인용 출처를 감별했습니다. 인용 {s["total_citations"]}건 중 공공·공식기관 {s["official_share"]}%, 상업·블로그 {s["commercial_share"]}%입니다.</p>
     <p class="meta-line">{signal_badge(v)} <span style="margin-left:6px">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 주 (KST) · 방법론 v{esc(meta["methodology_version"])} · 출처 <a href="{esc(q["genrank_url"])}" target="_blank" rel="noopener">GenRank.com 원본 질문 페이지</a></span></p>
   </header>
   <div class="panel" style="margin-top:16px">{render_report(S, q, root, standalone=True)}</div>
 </div>
 '''
-    title = f"“{q['text']}” 사건 판결문 — {cvd['stamp']} · AI 6곳 증언 대조 | AI 추천 법정"
-    desc = (f"“{q['text']}”에 대한 AI 6곳의 원문 답변과 인용 {s['total_citations']}건을 대조한 판결문. 공공·공식 {s['official_share']}%, 커뮤니티·블로그 {s['shares']['community']}%, "
-            f"상업·중개 {s['shares']['platform']}%, 자사 홈페이지 {s['shares']['own']}% → 실측 판정 {cvd['stamp']}({cvd['actual']}). 측정 주 {meta['week_start']} · 출처 GenRank.com")
+    title = f"“{q['text']}” AI 6곳 인용 출처 감별 — 공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}% | AI 추천 감별기"
+    desc = (f"“{q['text']}”에 대한 AI 6곳의 원문 답변과 인용 {s['total_citations']}건을 분류. 공공·공식 {s['official_share']}%, 커뮤니티·블로그 {s['shares']['community']}%, "
+            f"상업·중개 {s['shares']['platform']}%, 자사 홈페이지 {s['shares']['own']}%. 측정 주 {meta['week_start']} · 출처 GenRank.com")
     out = base_page(S, title=title, desc=desc, canonical_path=f"q/{slug}/index.html", og_rel=f"og/q-{slug}.png", rel=root, body=body, current="")
     write(f"q/{slug}/index.html", out)
 
@@ -1872,7 +1484,7 @@ def build_region(S, rslug):
   <section class="summary-card">
     <div>
       <div class="signal-line">{signal_badge(v)}<span class="signal-caption">이 지역 질문 {s["n_questions"]}개의 인용 근거는 <strong>{esc(v[1])}</strong></span></div>
-      <p class="big-figure">공공·공식 <span class="num official">{s["official_share"]}%</span> <span class="vs">대</span> 상업·블로그 <span class="num commercial">{s["commercial_share"]}%</span></p>
+      <p class="big-figure">공공·공식 <span class="num official">{s["official_share"]}%</span> <span class="vs">대</span> 상업·블로그 <span class="num commercial">{s["commercial_share"]}%</span> <a class="src-inline" href="https://www.genrank.com/ko-kr/r/{esc(rslug)}" target="_blank" rel="noopener">이 지역 수치 GenRank.com 원본에서 보기 ↗</a></p>
       {stackbar(s["buckets"], s["total_citations"], "gauge-lg")}
       {legend(s["buckets"], s["total_citations"])}
       <p class="note">지역 질문 {s["n_questions"]}개의 응답 인용 URL {s["total_citations"]}건을 감별기 규칙으로 분류한 결과입니다. 출처: GenRank.com, 측정 주 {esc(week)} 시작.</p>
@@ -1910,8 +1522,8 @@ def build_region(S, rslug):
   </div>
 </div>
 '''
-    title = f"{r['label_full']} 지역 사건 기록 — AI 6곳 증언 대조·판결 | AI 추천 법정"
-    desc = (f"{r['label_full']} 지역 질문 {s['n_questions']}개에 대한 AI 6곳의 추천 답변과 인용 출처 {s['total_citations']}건을 법정 증인·증거로 대조. 공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}%. "
+    title = f"{r['label_full']} AI 추천 감별 리포트 — 공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}% | AI 추천 감별기"
+    desc = (f"{r['label_full']} 지역 질문 {s['n_questions']}개에 대한 AI 6곳의 추천 답변과 인용 출처 {s['total_citations']}건 분석. 공공·공식 {s['official_share']}% vs 상업·블로그 {s['commercial_share']}%. "
             f"측정 주 {week} · 출처 GenRank.com")
     out = base_page(S, title=title, desc=desc, canonical_path=f"r/{rslug}/index.html", og_rel=f"og/r-{rslug}.png", rel=root, body=body, current="regions")
     write(f"r/{rslug}/index.html", out)
@@ -1942,8 +1554,8 @@ def build_regions_index(S):
   <p class="note">GenRank.com 지역 질문의 측정 주기는 국가 지수와 같은 주간입니다. 지역별 질문이 없는 (분야, 지역) 조합은 각 지역 페이지에 ‘측정 문항 없음’으로 표시했습니다.</p>
 </div>
 '''
-    title = "지역별 사건 기록 — 천안·아산·청주·서울 | AI 추천 법정"
-    desc = f"천안·아산·청주·서울 강남·종로의 지역 질문별 AI 6곳 추천 답변과 인용 출처를 대조한 지역 사건 기록. 측정 주 {meta['week_start']} · 출처 GenRank.com"
+    title = "지역별 AI 추천 감별 리포트 — 천안·아산·청주·서울 | AI 추천 감별기"
+    desc = f"천안·아산·청주·서울 강남·종로의 지역 질문별 AI 6곳 추천 답변과 인용 출처를 감별. 측정 주 {meta['week_start']} · 출처 GenRank.com"
     write("regions/index.html", base_page(S, title=title, desc=desc, canonical_path="regions/index.html", og_rel="og/regions.png", rel=root, body=body, current="regions"))
 
 
@@ -1970,7 +1582,7 @@ def build_about(S):
   <header class="page-head">
     <p class="kicker">방법론 · 데이터 · 한계 · AI 도구</p>
     <h1>이 리포트는 어떻게 만들었나</h1>
-    <p class="lede">“AI 추천 법정”은 <strong>AI 추천 믿고 돈 써도 될지 궁금한 누구나</strong> 3초 만에 눌러 볼 수 있는 국민 배심원 재판소입니다. 피고석에 세운 AI 6곳의 엇갈린 증언과 결정적 증거를 듣고 직접 유죄·무죄를 판결하면, 공유용 판결문 PNG와 항소장(반박 재질문)을 받아 갑니다. 그 밑에는 GenRank.com 실측 데이터를 상세히 다루는 법정 자료실(복붙 즉시 감별·교차 오염 탐지·10주 시계열·반박 효과 시뮬레이터·체크카드)이 받치고 있습니다.</p>
+    <p class="lede">“AI 추천 감별기”는 <strong>사랑니 발치 예약 전날 밤, ChatGPT·네이버 AI가 추천한 치과를 그대로 믿고 예약해도 될지 찝찝한 2040 소비자</strong>를 위해 만들었습니다. GenRank.com이 공개 API로 제공하는 AI 추천 측정 데이터를 받아 각 AI 답변에 실제로 붙은 인용 출처를 분류하고, 그대로 다시 물을 반박 재질문·전화 체크카드·반박 효과 시뮬레이터를 제공합니다.</p>
   </header>
 
   <h3 class="sec-title"><span class="sec-en">01 · DATA</span>데이터와 측정 주</h3>
@@ -2039,7 +1651,7 @@ def build_about(S):
     <li><strong>AI 추천 영수증(근거 대조 영수증)</strong> — AI 6곳이 1순위로 민 곳 각각에 공공·공식 인용이 있는지 대조하고, 합의도에 따른 ‘AI끼리 말 다름’ 경보와 광고성 도메인(커뮤니티·상업·중개·자사) 점유율 게이지를 한 장에 담았습니다.</li>
     <li><strong>지금 할 행동 액션 바</strong> — 판정 바로 아래에서 ① 분야별 공식 기관 교차 확인 링크(심평원 병원평가·금감원 파인·대한법률구조공단·대한변호사협회·한국공인노무사회·나이스 학원서비스·한국공인중개사협회 등), ② 실시간 API v2 재조회, ③ 내 감별함에 담기, ④ 팩트체크 요약 복사를 바로 할 수 있습니다.</li>
     <li><strong>내 감별함</strong> — 관심 질문을 브라우저(localStorage)에 저장해 공공·상업 비율과 측정 주를 기록하고, 다음 측정 주(일요일 00:00 KST)에 새 수치와 나란히 비교합니다. JSON·텍스트 내보내기와 일요일 재확인 일정 링크를 함께 제공합니다.</li>
-    <li><strong>실시간 API v2 재조회</strong> — GenRank API 키(선택, 브라우저 탭의 sessionStorage에만 보관·서버 전송 없음)로 <code>fetch()</code> 호출을 시도하고, 성공하면 새 응답을 브라우저에서 6버킷으로 다시 분류해 스냅샷과의 차이를 보여 줍니다. 키 미입력·느린 응답(12초 타임아웃)·한도 초과(429)·서버 오류(5xx)·네트워크/CORS 오류에는 이유를 안내하고 저장된 스냅샷으로 안전하게 폴백합니다.</li>
+    <li><strong>실시간 API v2 재조회</strong> — GenRank API 키(선택, 브라우저 탭의 sessionStorage에만 보관·서버 전송 없음)로 <code>fetch()</code> 호출을 시도하고, 성공하면 새 응답을 브라우저에서 6버킷으로 다시 분류해 스냅샷과의 차이를 보여 줍니다. 요청이 3초 넘게 걸리면 <strong>“응답이 3초 이상 지연되고 있습니다…”</strong> 안내를 띄우고, 키 미입력(401)·느린 응답(12초 타임아웃)·한도 초과(429)·서버 오류(5xx)·네트워크/CORS 오류에는 이유를 적은 <strong>오류 카드와 [다시 시도]·[검증된 스냅샷으로 계속 보기] 버튼</strong>을 띄운 뒤 저장된 스냅샷으로 안전하게 폴백합니다.</li>
     <li><strong>데이터 파일 구조</strong> — 배포본 <code>assets/site-data.json</code>은 질문 요약·분류·지역 목록만 담은 경량 인덱스이고, 응답 원문은 <code>assets/q/{{slug}}.json</code>으로 질문별로 나눠 필요할 때 불러옵니다. 인용 도메인 6분류 사전은 <code>assets/domain_buckets.json</code>입니다.</li>
   </ul>
   </div>
@@ -2065,21 +1677,19 @@ def build_about(S):
   </ul>
   </div>
 
-  <h3 class="sec-title"><span class="sec-en">11 · NEW IN V5</span>5차 대개편 — AI 추천 법정 (증인 심문 · 결정적 증거 · 배심원 판결 · 판결문 PNG)</h3>
+  <h3 class="sec-title"><span class="sec-en">11 · IN V6</span>6차 보완 — 4차(56.9점) 기반 복구 + 소소한 실점 보완</h3>
   <div class="panel">
   <ul class="col-list">
-    <li><strong>정체성 교체 — AI 추천 법정 (AI 6곳 증언 대조·국민 판결소)</strong> — 리포트 겉옷을 벗고 첫 화면·H1·&lt;title&gt;·OG·README를 모두 현대적 법정 카드로 바꿨습니다. 깔끔한 피고석 카드 위에 쨍한 <strong>유죄(레드)·집행유예(앰버)·무죄(그린) 도장</strong>을 찍습니다.</li>
-    <li><strong>3단계 재판 흐름(10초 안)</strong> — ① 증인 심문: AI 6곳( GPT-6 Luna · Claude Haiku 5.5 · Gemini 3.5 Flash-Lite · 네이버 AI 브리핑 · 네이버 AI 탭 · 구글 AI 개요)이 1순위 추천명과 인용 출처를 증인 카드로 차례로 증언합니다(카드마다 GenRank.com 원본 질문·업체 페이지 링크). ② 결정적 증거: [증거 1] 교차 오염 도메인 폭로 · [증거 2] 블로그·카페 증발 시뮬레이션 · [증거 3] 공공·공식 인용 0건 폭로 버튼을 누르면 실제 GenRank.com 실측 데이터가 법정 증거물로 채택됩니다. ③ 배심원 판결: 유죄·보류·무죄 중 직접 판결하면 실측 판정과 대조해 일치 여부를 보여 줍니다.</li>
-    <li><strong>사건 판결문 PNG (1080×1350 · 9:16 토글)</strong> — Canvas로 즉시 그리는 공유용 판결문(사건번호 · 사건명 · 피고 AI 6곳 · 도장 · 공공·공식 vs 상업·블로그 · 인용 · 증거 · 출처)을 원클릭 PNG로 저장하고, 공유 문구·항소장(반박 재질문)까지 복사합니다.</li>
-    <li><strong>대표 사건 6칩 + 사건 {ov["n_questions"]}개 드롭다운 · 내 판결 기록장</strong> — 치과(사랑니)·보험 가입·수학학원·변호사 선임·피부과·성형·천안 동네 치과를 3초에 시작하고, {ov["n_questions"]}개 전체 사건은 드롭다운으로 고릅니다. 판결 기록은 브라우저 localStorage에만 쌓이며(타인 투표 수를 지어내지 않음), 다음 주 일요일({esc(next_week_start(meta["week_start"]))}) 재심 일정으로 이어집니다.</li>
-    <li><strong>4차 기술 감점 4건 보완</strong> — ① 느린 응답 안내(“응답이 3초 이상 지연되고 있습니다…”) · API 오류 카드 + [다시 시도] · [검증된 스냅샷으로 계속 재판] ② 판결문·증인 카드·질문별 수치 바로 옆 GenRank.com 원본 링크 ③ 질문 {ov["n_questions"]} · 분야 12 · 지역 5 = 94개 정적 개별 페이지 + sitemap.xml 유지 ④ 모바일 390px 법정 화면·판결문 PNG 스크린샷 갤러리.</li>
-    <li><strong>기존 기능 유지</strong> — 복붙 즉시 감별기 · 원클릭 반박 재질문 · 전화·상담 체크카드 · 반박 효과 시뮬레이터 · 교차 오염 탐지기 · {tl3["n_weeks"]}주 시계열 · 실시간 GenRank API v2 재조회는 첫 화면 아래 <strong>법정 자료실</strong>에 그대로 있습니다.</li>
+    <li><strong>3초 지연 안내 · 오류 카드</strong> — 실시간 조회가 3초 이상 걸리면 노란 안내(“응답이 3초 이상 지연되고 있습니다…”)를 띄우고, 실패(키 없음 401 · 12초 타임아웃 · 429 · 5xx · CORS/네트워크)하면 이유를 적은 오류 카드와 <strong>[다시 시도]</strong>·<strong>[검증된 스냅샷으로 계속 보기]</strong> 버튼을 보여 줍니다.</li>
+    <li><strong>수치 옆 GenRank.com 원본 링크</strong> — 공공·공식 대 상업·블로그 수치·합의도·AI 추천 영수증·교차 오염 카드·반박 재질문·체크카드·시뮬레이터·분야·지역·연표 카드마다 그 데이터가 나온 GenRank.com 원본(질문·분야·지역) 링크를 붙였습니다.</li>
+    <li><strong>검색 노출(SSG) 94쪽</strong> — 메인 1 · 분야 12 · 질문 {ov["n_questions"]} · 지역 5 · 지역 목록 1 · 방법론 1 = 94쪽. 각 쪽에 그 내용에 맞는 <code>&lt;title&gt;</code>·<code>meta description</code>·<code>og:image</code>·<code>canonical</code>이 있고 <code>sitemap.xml</code>에 94개 URL이 들어갑니다. README 최상단에 94개 URL 표를 두었습니다.</li>
+    <li><strong>README 최상단</strong> — 실제 빌드 스크린샷 갤러리(모바일 390px · 데스크톱 1440px) · 실행 방법 · 호출한 GenRank API v2 경로 표 · 94개 URL 표를 먼저 보여 줍니다.</li>
   </ul>
   </div>
 </div>
 '''
-    title = "방법론과 분류 기준 — AI 추천 법정"
-    desc = f"AI 추천 법정을 만든 방법. GenRank.com API v2 스냅샷({meta['week_start']} 시작 주, 방법론 v{meta['methodology_version']})의 인용 출처 6분류·합의도·쏠림 지표와 한계, 법정 증인·증거·판결문 PNG, 반박 재질문·체크카드·시뮬레이터, AI 도구 사용 범위."
+    title = "방법론과 분류 기준 — AI 추천 감별기"
+    desc = f"사랑니 발치 예약 전날 밤 AI 추천 치과 감별기를 만든 방법. GenRank.com API v2 스냅샷({meta['week_start']} 시작 주, 방법론 v{meta['methodology_version']})의 인용 출처 6분류·합의도·쏠림 지표와 한계, 반박 재질문·체크카드·시뮬레이터, AI 도구 사용 범위."
     write("about/index.html", base_page(S, title=title, desc=desc, canonical_path="about/index.html", og_rel="og/about.png", rel=root, body=body, current="about"))
 
 
@@ -2105,7 +1715,7 @@ def build_static(S):
             '<p style="color:#3182F6;font-weight:800;margin:0 0 6px">404</p>'
             '<h1 style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px">찾는 페이지가 없습니다</h1>'
             '<p><a href="index.html" style="color:#1B64DA;font-weight:600;text-decoration:none">첫 화면으로 돌아가기</a></p></div>')
-    write("404.html", '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>찾는 페이지가 없습니다 | AI 추천 법정</title><meta name="robots" content="noindex"></head><body style="margin:0;background:#F4F6F8;min-height:100vh">' + body + '</body></html>')
+    write("404.html", '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>찾는 페이지가 없습니다 | AI 추천 감별기</title><meta name="robots" content="noindex"></head><body style="margin:0;background:#F4F6F8;min-height:100vh">' + body + '</body></html>')
     # OG 이미지 (Pillow·Pretendard OTF가 없는 CI 환경에서는 건너뛴다 — 배포 스크립트가 이전 og/를 이어 받음)
     try:
         sys.path.insert(0, os.path.join(ROOT, "scripts"))
