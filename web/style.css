@@ -714,3 +714,287 @@ footer.site-foot p { margin: 0 0 6px; }
   .sim-model-row { grid-template-columns: 96px minmax(0, 1fr) 48px 54px; font-size: 12px; }
   .sim-headline { font-size: 15px; }
 }
+
+/* ==================================================================
+   5차 대개편 — AI 추천 법정 (현대적 법정 카드 · 도장 · 증인·증거·판결 흐름)
+   ================================================================== */
+.court { background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); margin-top: 14px; padding: 22px 30px 20px; min-width: 0; }
+.court-top { min-width: 0; }
+.court-title { font-size: clamp(26px, 2.9vw, 38px); font-weight: 800; line-height: 1.2; letter-spacing: -.04em; margin: 4px 0 6px; color: var(--ink); }
+.court-title .ct-sub { display: inline; color: var(--ink-2); font-weight: 700; }
+.court-title .ct-red { color: var(--red-dark); }
+.court-title .ct-green { color: var(--green-dark); }
+.court-lead { font-size: 15px; color: var(--ink-2); line-height: 1.6; margin: 0 0 10px; max-width: 780px; }
+.court-lead strong { color: var(--ink); font-weight: 700; }
+
+.case-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; min-width: 0; }
+.case-chips { display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.case-chips::-webkit-scrollbar { display: none; }
+.case-chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); border-radius: 999px; padding: 8px 13px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; line-height: 1.25; }
+.case-chip:hover { border-color: var(--blue); color: var(--blue-dark); }
+.case-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.case-chip.is-active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.case-select-wrap { flex: 0 0 auto; min-width: 0; }
+.case-select-wrap select { height: 36px; max-width: 232px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--card); }
+.case-select-wrap select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(49, 130, 246, .14); }
+
+.court-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); gap: 14px; align-items: stretch; }
+.defendant { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 15px 18px 13px; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.defendant-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dock-tag { background: var(--ink); color: #fff; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 6px; letter-spacing: .03em; }
+.dock-case { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.defendant-charge { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.025em; line-height: 1.38; color: var(--ink); overflow-wrap: anywhere; }
+.defendant-charge .charge-sub { display: block; font-weight: 600; font-size: 12px; color: var(--ink-3); margin-top: 2px; letter-spacing: 0; }
+.seat-row { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; }
+.seat { display: inline-flex; align-items: center; gap: 5px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px 3px 3px; font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.seat-ava { width: 21px; height: 21px; border-radius: 50%; background: var(--blue-tint); color: var(--blue-dark); display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; letter-spacing: -.02em; flex: none; }
+.seat-w { color: var(--ink-4); font-weight: 600; }
+.defendant-verdict { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.defendant-facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; flex: 1 1 auto; min-width: 0; }
+.defendant-facts > div { min-width: 0; }
+.defendant-facts dt { font-size: 10.5px; font-weight: 600; color: var(--ink-3); margin: 0 0 1px; line-height: 1.3; }
+.defendant-facts dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.defendant-facts dd .num { font-size: 15.5px; font-weight: 800; letter-spacing: -.02em; }
+.defendant-facts dd .off-num { color: var(--green-dark); }
+.defendant-facts dd .com-num { color: var(--red-dark); }
+.defendant-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.btn-lg { font-size: 15px; padding: 12px 18px; border-radius: 13px; font-weight: 800; }
+.court-start { display: inline-flex; align-items: center; gap: 7px; }
+.court-start svg { width: 18px; height: 18px; flex: none; }
+.court-src { font-size: 12px; font-weight: 600; }
+.court-note { margin: 0; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+
+/* 도장 (쨍한 유죄 레드 / 집행유예 앰버 / 무죄 그린) */
+.stamp { flex: none; width: 104px; height: 104px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 4px double currentColor; transform: rotate(-6deg); text-align: center; line-height: 1.05; box-shadow: 0 0 0 3px rgba(255, 255, 255, .65) inset; }
+.stamp-key { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; opacity: .82; }
+.stamp-word { font-size: 33px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.stamp-sub { font-size: 9px; font-weight: 700; opacity: .85; letter-spacing: -.01em; }
+.stamp-guilty { color: #E5352E; background: #FFF3F2; }
+.stamp-hold { color: #C26A04; background: #FFF8E8; }
+.stamp-innocent { color: #059669; background: #EEFCF6; }
+.stamp-slam { animation: stampSlam .42s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes stampSlam { 0% { opacity: 0; transform: rotate(-6deg) scale(1.7); } 60% { opacity: 1; transform: rotate(-6deg) scale(.94); } 100% { opacity: 1; transform: rotate(-6deg) scale(1); } }
+
+/* 법정 기록(이번 주 74개 사건 실측 분포) */
+.court-docket { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 15px 18px 13px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.court-docket h2 { font-size: 17px; font-weight: 800; letter-spacing: -.025em; margin: 0; }
+.docket-dist { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.docket-dist li { border-radius: 12px; padding: 8px 8px 7px; display: flex; flex-direction: column; gap: 2px; border: 2px solid; transform: none; }
+.dist-guilty { color: #E5352E; background: #FFF3F2; border-color: #F7B9BE; }
+.dist-hold { color: #C26A04; background: #FFF8E8; border-color: #F4D28C; }
+.dist-innocent { color: #059669; background: #EEFCF6; border-color: #9EE3C9; }
+.dist-n { font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.dist-l { font-size: 10.5px; font-weight: 700; line-height: 1.3; color: inherit; opacity: .9; }
+.court-docket .note { margin: 0; font-size: 11.5px; }
+.court-docket .btn { align-self: flex-start; }
+
+/* 재판 흐름 (3단계) */
+.court-flow { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 12px; min-width: 0; }
+.court-steps { list-style: none; display: flex; gap: 6px; margin: 0 0 10px; padding: 0; flex-wrap: wrap; }
+.court-step { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 5px; border-radius: 999px; background: var(--fill); color: var(--ink-3); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.court-step .step-no { width: 20px; height: 20px; border-radius: 50%; background: var(--card); color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 1px solid var(--line); }
+.court-step.is-current { background: var(--ink); color: #fff; }
+.court-step.is-current .step-no { background: #fff; color: var(--ink); border-color: #fff; }
+.court-step.is-done { background: var(--green-tint); color: var(--green-dark); }
+.court-step.is-done .step-no { background: var(--green); color: #fff; border-color: var(--green); }
+.court-idle { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.55; }
+.flow-head { margin-bottom: 2px; }
+.flow-head h3 { font-size: 18.5px; font-weight: 800; letter-spacing: -.025em; margin: 0 0 3px; }
+.flow-head .note { margin: 0; font-size: 12.5px; }
+.flow-head .note a { font-weight: 600; }
+.flow-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.flow-summary { font-size: 12.5px; color: var(--ink-2); font-weight: 600; line-height: 1.5; min-width: 0; flex: 1 1 240px; }
+
+.witness-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.witness-card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 10px; min-width: 0; }
+.witness-card.is-pending { opacity: 0; }
+.witness-card.is-revealed { animation: witnessIn .3s ease both; }
+@keyframes witnessIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.witness-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; }
+.witness-no { font-size: 10.5px; font-weight: 800; color: var(--blue-dark); background: var(--blue-tint); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.witness-name { font-size: 14px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+.witness-w { font-size: 10.5px; color: var(--ink-4); font-weight: 600; margin-left: auto; white-space: nowrap; }
+.witness-top { font-size: 14.5px; font-weight: 800; color: var(--ink); margin: 0 0 4px; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.witness-top .w-top-label { font-size: 10.5px; font-weight: 800; color: var(--ink-3); margin-right: 4px; letter-spacing: 0; }
+.witness-top .w-top-none { color: var(--ink-3); font-weight: 700; }
+.witness-say { font-size: 12.5px; color: var(--ink-2); margin: 0 0 5px; line-height: 1.5; }
+.witness-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.witness-card .gauge { margin: 3px 0 5px; }
+.witness-dom { font-size: 11px; color: var(--ink-3); margin: 0 0 5px; line-height: 1.45; overflow-wrap: anywhere; }
+.witness-dom strong { color: var(--ink-2); font-weight: 700; }
+.witness-src { margin: 0; font-size: 11px; display: flex; gap: 4px 10px; flex-wrap: wrap; }
+.witness-src a { font-weight: 600; }
+.witness-entity { font-size: 11px; font-weight: 600; }
+
+.evidence-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.evidence-btn { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 11px 12px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.45; }
+.evidence-btn:hover { border-color: var(--red); color: var(--red-dark); }
+.evidence-btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.evidence-btn.is-used { background: var(--red-tint); border-color: #F7B9BE; color: var(--red-dark); }
+.evidence-list { list-style: none; margin: 9px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.evidence-card { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px 10px; min-width: 0; }
+.evidence-card.is-slam { animation: slamIn .34s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes slamIn { from { opacity: 0; transform: scale(1.05) translateY(6px); } to { opacity: 1; transform: none; } }
+.ev-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 3px; }
+.ev-no { font-size: 10.5px; font-weight: 800; color: var(--red-dark); background: var(--red-tint); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.ev-title { font-size: 14px; font-weight: 800; margin: 0; letter-spacing: -.02em; }
+.ev-adopted { margin-left: auto; font-size: 10.5px; font-weight: 800; color: var(--red-dark); border: 2px solid var(--red); border-radius: 6px; padding: 2px 7px; transform: rotate(-4deg); letter-spacing: .04em; background: #fff; white-space: nowrap; }
+.ev-body { font-size: 13px; color: var(--ink-2); margin: 2px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+.ev-body strong { color: var(--ink); font-weight: 800; }
+.ev-body a { font-weight: 600; }
+.ev-models { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+
+.verdict-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.verdict-btn { border-radius: 16px; border: 2px solid var(--line); background: var(--card); padding: 13px 10px; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; line-height: 1.25; }
+.verdict-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.verdict-btn .vb-key { font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.verdict-btn .vb-sub { font-size: 11.5px; font-weight: 700; opacity: .82; }
+.verdict-guilty { border-color: #F7B9BE; color: var(--red-dark); background: #FFF7F7; }
+.verdict-guilty:hover, .verdict-guilty.is-picked { background: #E5352E; border-color: #E5352E; color: #fff; }
+.verdict-hold { border-color: #F4D28C; color: var(--amber-dark); background: #FFFBF2; }
+.verdict-hold:hover, .verdict-hold.is-picked { background: #F59E0B; border-color: #F59E0B; color: #3D2600; }
+.verdict-innocent { border-color: #9EE3C9; color: var(--green-dark); background: #F4FCF9; }
+.verdict-innocent:hover, .verdict-innocent.is-picked { background: var(--green); border-color: var(--green); color: #fff; }
+
+.verdict-result { margin-top: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 13px 15px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.verdict-result.is-match { border-color: #9EE3C9; background: #F4FCF9; }
+.verdict-result.is-partial { border-color: #F4D28C; background: #FFFBF2; }
+.verdict-result.is-against { border-color: #F7B9BE; background: #FFF7F7; }
+.verdict-result .stamp { width: 88px; height: 88px; border-radius: 14px; }
+.verdict-result .stamp-word { font-size: 27px; }
+.vr-text { min-width: 0; flex: 1 1 220px; }
+.vr-text h4 { margin: 0 0 3px; font-size: 16.5px; font-weight: 800; letter-spacing: -.02em; }
+.vr-text p { margin: 0 0 4px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.vr-text p:last-child { margin-bottom: 0; }
+.vr-text a { font-weight: 600; }
+.vr-match-tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); margin-left: 4px; }
+
+.verdict-doc { margin-top: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 13px 15px 13px; }
+.verdict-doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.verdict-doc-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.025em; }
+.format-toggle { display: flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.fmt-btn { border: 0; background: transparent; font-family: inherit; font-size: 11.5px; font-weight: 700; color: var(--ink-3); padding: 6px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.fmt-btn.is-active { background: var(--ink); color: #fff; }
+.verdict-canvas-wrap { display: flex; justify-content: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+#verdict-canvas { display: block; width: 100%; max-width: 300px; height: auto; border-radius: 10px; box-shadow: 0 2px 12px rgba(25, 31, 40, .12); background: #fff; }
+.verdict-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.verdict-actions .btn { flex: 1 1 auto; }
+.vd-share-line { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.55; overflow-wrap: anywhere; }
+
+/* 내 판결 기록장 */
+.verdict-record { margin-top: 16px; border-top: 1px solid var(--line-soft); padding-top: 13px; min-width: 0; }
+.vr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.vr-head h2 { font-size: 18.5px; font-weight: 800; letter-spacing: -.025em; margin: 0; }
+.vr-count { flex: none; background: var(--blue-tint); color: var(--blue-dark); font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.vr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 9px 0 6px; }
+.vr-stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 11px; min-width: 0; }
+.vr-stat b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.vr-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; line-height: 1.3; }
+.vr-list { list-style: none; margin: 0; padding: 0; }
+.vr-item { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.vr-item-main { min-width: 0; }
+.vr-item-q { font-size: 13px; font-weight: 700; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.vr-item-meta { font-size: 11px; color: var(--ink-3); margin: 2px 0 0; line-height: 1.45; }
+.vr-item-badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+.vr-item .chip { font-size: 11px; }
+.vr-note { font-size: 11.5px; color: var(--ink-3); line-height: 1.65; margin: 8px 0 0; }
+.vr-note .btn { margin: 2px 4px 0 0; }
+.vr-table-note { font-size: 11.5px; color: var(--ink-3); margin: 4px 0 0; }
+
+/* 느린 응답 안내 · API 오류 카드 (안정성) */
+.slow-notice { margin-top: 10px; background: var(--amber-tint); border: 1px solid #F4D28C; color: var(--amber-dark); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; line-height: 1.55; }
+.api-error-card { margin-top: 10px; background: #FFF7F7; border: 1px solid #F7B9BE; border-radius: 14px; padding: 13px 15px; }
+.api-error-card h4 { margin: 0 0 4px; font-size: 15px; font-weight: 800; color: var(--red-dark); letter-spacing: -.02em; }
+.api-error-card p { margin: 0 0 8px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.api-error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 법정 자료실 (보조 섹션) */
+.archive-head { margin-top: 26px; }
+.archive-head h2 { font-size: 23px; }
+.archive-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.archive-nav a { font-size: 12px; font-weight: 700; color: var(--ink-2); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; }
+.archive-nav a:hover { border-color: var(--blue); color: var(--blue-dark); text-decoration: none; }
+.archive-block { margin-top: 26px; }
+.archive-block:first-of-type { margin-top: 16px; }
+
+@media (max-width: 980px) {
+  .court-grid { grid-template-columns: 1fr; }
+  .witness-list { grid-template-columns: 1fr; }
+  .evidence-btns { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .court { padding: 14px 13px 12px; border-radius: 18px; margin-top: 8px; }
+  .court .eyebrow { font-size: 11.5px; margin-bottom: 2px; }
+  .court-title { font-size: 25px; line-height: 1.22; margin: 2px 0 5px; }
+  .court-title .ct-sub { display: block; font-size: 18px; margin-top: 2px; }
+  .court-lead { font-size: 13px; margin: 0 0 6px; line-height: 1.55; }
+  .case-bar { margin: 6px 0 9px; gap: 6px; }
+  .case-chip { padding: 7px 11px; font-size: 12.5px; }
+  .case-select-wrap { flex: 1 1 100%; }
+  .case-select-wrap select { width: 100%; max-width: none; height: 38px; }
+  .defendant { padding: 12px 12px 10px; border-radius: 16px; gap: 8px; }
+  .defendant-charge { font-size: 15.5px; }
+  .defendant-verdict { gap: 10px; }
+  .defendant-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 6px; }
+  .defendant-facts dd { font-size: 11.5px; }
+  .defendant-facts dd .num { font-size: 14px; }
+  .defendant-facts dt { font-size: 9.5px; }
+  .stamp { width: 88px; height: 88px; border-radius: 14px; }
+  .stamp-word { font-size: 27px; }
+  .stamp-sub { font-size: 8px; }
+  .court-start { width: 100%; justify-content: center; }
+  .court-src { font-size: 11.5px; }
+  .seat { font-size: 10px; padding: 2px 6px 2px 2px; }
+  .seat-ava { width: 18px; height: 18px; font-size: 8px; }
+  .court-docket { padding: 12px 12px 10px; border-radius: 16px; }
+  .dist-n { font-size: 18px; }
+  .dist-l { font-size: 9.5px; }
+  .court-steps { gap: 4px; }
+  .court-step { font-size: 11.5px; padding: 5px 9px 5px 5px; }
+  .flow-head h3 { font-size: 16.5px; }
+  .witness-card { padding: 11px 12px 9px; }
+  .witness-name { font-size: 13.5px; }
+  .witness-top { font-size: 14px; }
+  .verdict-btns { gap: 6px; }
+  .verdict-btn { padding: 10px 5px; border-radius: 13px; }
+  .verdict-btn .vb-key { font-size: 19px; }
+  .verdict-btn .vb-sub { font-size: 10px; }
+  .verdict-result .stamp { width: 76px; height: 76px; }
+  .verdict-result .stamp-word { font-size: 23px; }
+  .format-toggle { width: 100%; }
+  .fmt-btn { flex: 1 1 auto; text-align: center; }
+  .verdict-actions .btn { flex: 1 1 100%; }
+  .vr-stats { gap: 4px; }
+  .vr-stat { padding: 7px 8px; }
+  .vr-stat b { font-size: 16px; }
+  .vr-stat span { font-size: 10px; }
+  .vr-item { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .vr-item-badges { justify-content: flex-start; }
+  .flow-nav .btn { width: 100%; }
+}
+
+/* 헤더 브랜드 부제·모바일 내비 스크롤 */
+.brand-sub { font-size: 11.5px; font-weight: 600; color: var(--ink-3); letter-spacing: 0; margin-left: 2px; white-space: nowrap; }
+nav.mainnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+nav.mainnav::-webkit-scrollbar { display: none; }
+nav.mainnav a { white-space: nowrap; }
+@media (max-width: 980px) { .brand-sub { display: none; } }
+@media (max-width: 760px) {
+  .site-head .wrap { gap: 6px; min-height: 54px; }
+  .brand { font-size: 16px; gap: 7px; }
+  .brand-mark { width: 26px; height: 26px; font-size: 13px; border-radius: 8px; }
+  nav.mainnav a { padding: 7px 8px; font-size: 12.5px; }
+  .topbar { font-size: 11px; }
+  .topbar .wrap { padding-top: 6px; padding-bottom: 6px; }
+}
+
+.src-inline { display: inline-block; font-size: 11.5px; font-weight: 700; margin-left: 8px; vertical-align: middle; letter-spacing: 0; }
+@media (max-width: 760px) { .src-inline { display: block; margin: 4px 0 0; white-space: normal; } }
+
+/* 내 판결 기록장 다시 재판 버튼 */
+.vr-replay { border: 0; background: none; padding: 0; font: inherit; color: var(--blue-dark); font-weight: 700; cursor: pointer; text-decoration: underline; }
+.vr-replay:hover { color: var(--blue); }
+
+@media (max-width: 760px) {
+  .fmt-btn { white-space: normal; font-size: 10.5px; padding: 6px 5px; line-height: 1.25; }
+}

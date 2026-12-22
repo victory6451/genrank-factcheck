@@ -134,9 +134,9 @@ def base(kicker, title, sub, vkey, caption, buckets, total,
     # 브랜드 행
     d.rounded_rectangle([PAD_X, 64, PAD_X + 38, 64 + 38], radius=11, fill=BLUE)
     f_mark = font(SANS_B, 20)
-    mw = text_w(d, "감", f_mark)
-    d.text((PAD_X + (38 - mw) / 2, 64 + 5), "감", font=f_mark, fill=CARD)
-    d.text((PAD_X + 50, 68), "AI 추천 감별기", font=font(SANS_B, 24), fill=INK)
+    mw = text_w(d, "법", f_mark)
+    d.text((PAD_X + (38 - mw) / 2, 64 + 5), "법", font=f_mark, fill=CARD)
+    d.text((PAD_X + 50, 68), "AI 추천 법정", font=font(SANS_B, 24), fill=INK)
     fr = font(SANS_SB, 18)
     rt = "GenRank.com 공개 API v2 실측 스냅샷"
     d.text((W - PAD_X - text_w(d, rt, fr), 72), rt, font=fr, fill=INK3)
@@ -202,19 +202,19 @@ def generate_all(S, site_dir):
         vk = verdict_key(official_share)
         return base(kicker, title, sub, vk, caption, buckets, total, fl)
 
-    # 홈 — 4차: 여는 순간(사랑니 발치 예약 전날 밤) 고정
-    save(make("사랑니 발치 예약 전날 밤 · 2040 소비자",
-              "사랑니 발치 예약 전날 밤",
-              "AI가 추천한 치과는 광고·블로그일까 공식 근거일까 — GenRank.com 실측으로 감별",
+    # 홈 — 5차: AI 추천 법정 (AI 6곳 증언 대조·국민 판결소)
+    save(make("AI 추천 법정 · AI 6곳 증언 대조·국민 판결소",
+              "AI 추천 믿고 돈 써도 될까?",
+              "피고석에 세운 AI 6곳의 증언과 결정적 증거를 듣고 직접 유죄·무죄 판결 → 판결문 PNG",
               ov["official_share"],
-              f"AI 6곳 추천 근거의 {ov['commercial_share']}%가 상업·블로그",
+              f"74개 사건 중 유죄 63 · 집행유예 10 · 무죄 1 — 상업·블로그 {ov['commercial_share']}%",
               ov["buckets"], ov["total_citations"]),
          os.path.join(og, "home.png"))
 
     # 분야
     for key, c in S["categories"].items():
         s = c["summary"]
-        save(make("분야 리포트", c["name"],
+        save(make("분야 사건 기록", c["name"],
                   f"AI 추천의 인용 출처를 감별했습니다 — 질문 {s['n_questions']}개 · 인용 {s['total_citations']}건",
                   s["official_share"],
                   f"공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}%",
@@ -229,7 +229,7 @@ def generate_all(S, site_dir):
             rlab = S["regions"][q["region_slug"]]["label_full"]
             kicker = f"지역 질문 · {rlab} · {cat_name}"
         else:
-            kicker = f"질문 감별 · {cat_name}"
+            kicker = f"사건 판결문 · {cat_name}"
         jac = "—" if s["agreement_jaccard"] is None else str(s["agreement_jaccard"]) + "%"
         sub = f"AI 6곳 인용 {s['total_citations']}건 · 합의도 {jac} · 공공·공식 {s['official_share']}%"
         save(make(kicker, q["text"], sub, s["official_share"],
@@ -240,7 +240,7 @@ def generate_all(S, site_dir):
     # 지역
     for rslug, r in S["regions"].items():
         s = r["summary"]
-        save(make("지역 리포트", r["label_full"],
+        save(make("지역 사건 기록", r["label_full"],
                   f"지역 질문 {s['n_questions']}개 · 인용 {s['total_citations']}건 — {r['label_long']}",
                   s["official_share"],
                   f"공공·공식 {s['official_share']}% 대 상업·블로그 {s['commercial_share']}%",
@@ -248,7 +248,7 @@ def generate_all(S, site_dir):
              os.path.join(og, f"r-{rslug}.png"))
 
     # 기타
-    save(make("방법론", "이 리포트는 어떻게 만들었나",
+    save(make("방법론", "AI 추천 법정은 어떻게 만들었나",
               "GenRank.com API v2 스냅샷 · 인용 출처 6분류 · 합의도·쏠림 지표 · 한계와 AI 도구 사용 범위",
               ov["official_share"],
               f"공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}%",
