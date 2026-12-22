@@ -1,19 +1,25 @@
-/* AI 추천 감별기 — 인터랙티브 감별 데스크 · AI 추천 영수증 · 지금 할 행동 · 내 감별함 · 실시간 GenRank API v2 재조회
+/* AI 추천 법정 — AI 6곳 증언 대조·국민 판결소 (5차 대개편)
  *
+ * - 첫 화면 법정: 사건 선택 → ① 증인 심문(AI 6곳) → ② 결정적 증거 제출 → ③ 배심원 판결 → 판결문 PNG(1080×1350 / 9:16)
+ * - 법정 자료실: 복붙 즉시 감별기 · 감별 데스크 · 교차 오염 · 10주 시계열 · 시뮬레이터 · 체크카드 · 반박 재질문 · 실시간 API v2
  * - 정적 스냅샷: assets/site-data.json(경량 인덱스) + assets/q/{slug}.json(질문별 AI 응답·인용)
  * - 실시간 재조회: 브라우저에서 https://www.genrank.com/api/v2 로 직접 fetch()
  *   (/questions/{slug}/results, /categories/{key}/rankings, /models, /methodology, /regions)
  *   API 키는 선택이며 이 탭의 sessionStorage에만 머묾 · 서버 전송 없음.
- *   실패(키 없음 401 · 느린 응답 12초 타임아웃 · 429 · 5xx · 네트워크/CORS)하면 이유를 안내하고 스냅샷으로 폴백.
+ *   느린 응답(3초 이상) 안내 · 실패(키 없음 401 · 12초 타임아웃 · 429 · 5xx · 네트워크/CORS) 오류 카드
+ *   + [다시 시도] · [검증된 스냅샷으로 계속 재판] 버튼을 한국어로 보여 주고 스냅샷으로 폴백.
  */
 (function () {
   "use strict";
 
   var API_BASE = "https://www.genrank.com/api/v2";
-  var DATA_VER = "20261222d";
+  var DATA_VER = "20261222e";
   var STORE_GAMHAM = "genrank_gamham_v1";
+  var STORE_VERDICTS = "genrank_verdicts_v1";
   var SESSION_KEY = "genrank_api_key";
   var LIVE_TIMEOUT_MS = 12000;
+  var SLOW_NOTICE_MS = 3000;
+  var COURT_TIMEOUT_MS = 12000;
   var BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"];
   var DEFAULT_LABELS = {
     public: "공공·공식기관", media: "언론·전문지", community: "커뮤니티·블로그·SNS",
@@ -477,6 +483,7 @@
       });
     }
     updateHash();
+    courtFromDesk(state.q);
   }
 
   // ------------------------------------------------------------------ 내 감별함 (localStorage)
@@ -632,6 +639,11 @@
     keyMem = v || "";
     try { if (keyMem) sessionStorage.setItem(SESSION_KEY, keyMem); else sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* 메모리에만 유지 */ }
   }
+  var liveSlowTimer = null;
+  function liveSlowShow(on) {
+    var el = byId("live-slow");
+    if (el) el.hidden = !on;
+  }
   function genrankFetch(path, params) {
     var qs = { language: "ko" };
     if (params) Object.keys(params).forEach(function (k) { qs[k] = params[k]; });
@@ -641,11 +653,17 @@
     if (apiKey()) headers["Authorization"] = "Bearer " + apiKey();
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     if (ctrl) activeAbort = ctrl;
+    // 느리면 3초 뒤에 “응답이 3초 이상 지연되고 있습니다…” 안내를 띄운다(안정성)
+    liveSlowShow(false);
+    if (liveSlowTimer) clearTimeout(liveSlowTimer);
+    liveSlowTimer = setTimeout(function () { liveSlowShow(true); }, SLOW_NOTICE_MS);
+    function stopSlow() { if (liveSlowTimer) { clearTimeout(liveSlowTimer); liveSlowTimer = null; } liveSlowShow(false); }
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, LIVE_TIMEOUT_MS);
     return fetch(url, { method: "GET", headers: headers, mode: "cors", cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
       .then(function (res) {
         clearTimeout(timer);
         return res.text().then(function (txt) {
+          stopSlow();
           var json = null, parseErr = null;
           try { json = txt ? JSON.parse(txt) : null; } catch (e) { parseErr = e; }
           if (!res.ok) {
@@ -665,6 +683,7 @@
         });
       }, function (err) {
         clearTimeout(timer);
+        stopSlow();
         var e = new Error((err && err.message) || "network error");
         e.kind = (err && err.name === "AbortError") ? "timeout" : "network";
         throw e;
@@ -854,6 +873,18 @@
       body: "GenRank.com API가 이 사이트 같은 다른 출처의 브라우저 요청을 허용하지 않으면(<code>Access-Control-Allow-Origin</code> 헤더 없음) 또는 네트워크가 끊기면 <code>fetch()</code>가 막힙니다. 같은 조회는 저장소 루트 <code>genrank_api.py</code>로 터미널에서 할 수 있습니다 — <code>python3 genrank_api.py question " + esc(slug || "{slug}") + "</code>. 화면은 저장된 스냅샷(측정 주 " + esc(week) + ")으로 계속 감별합니다." };
   }
 
+  // 실패·오프라인·시간 초과 오류 카드(한국어) — [다시 시도] · [검증된 스냅샷으로 계속 재판]
+  function liveErrorCardHTML(err, kind, fallbackNote) {
+    var g = errorGuidance(err, currentSlug());
+    return '<div class="api-error-card" role="alert" data-live-error="' + esc(kind || "question") + '">' +
+      '<h4>' + g.title + '</h4><p>' + g.body + '</p>' +
+      '<p>' + (fallbackNote || '→ 화면은 저장된 스냅샷 리포트를 그대로 유지합니다(데이터 손실 없음).') + '</p>' +
+      '<div class="api-error-actions">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-live-retry="' + esc(kind || "question") + '">다시 시도</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="restore">검증된 스냅샷으로 계속 재판</button>' +
+      '</div></div>';
+  }
+
   function runLive(kind) {
     if (!byId("live-panel")) {
       // 단독 페이지(질문 리포트)에는 패널이 없으므로 첫 화면의 패널로 이동
@@ -902,6 +933,7 @@
     }).catch(function (err) {
       var g = errorGuidance(err, slug);
       setLiveStatus("error", '<strong>' + g.title + '</strong><br>' + g.body + '<br><span class="live-fallback">→ 안내: 화면은 지금 보이던 스냅샷 리포트를 그대로 유지합니다(데이터 손실 없음).</span>');
+      setLiveResult(liveErrorCardHTML(err, "question", '→ 안내: 화면은 지금 보이던 스냅샷 리포트를 그대로 유지합니다(데이터 손실 없음).'));
     });
   }
 
@@ -930,8 +962,8 @@
       setLiveStatus("success", '<strong>성공 — 분야 순위를 실시간으로 받았습니다.</strong> 기준 스냅샷 측정 주 ' + esc(DATA.meta.week_start) + '.');
     }).catch(function (err) {
       var g = errorGuidance(err, slug);
-      setLiveResult("");
       setLiveStatus("error", '<strong>' + g.title + '</strong><br>' + g.body + '<br><span class="live-fallback">→ 안내: 화면은 저장된 스냅샷 기준 순위표를 그대로 유지합니다.</span>');
+      setLiveResult(liveErrorCardHTML(err, "rankings", '→ 안내: 화면은 저장된 스냅샷 기준 순위표를 그대로 유지합니다.'));
     });
   }
 
@@ -956,8 +988,8 @@
       setLiveStatus("success", '<strong>성공 — 패널 ' + models.length + '곳과 방법론 v' + esc(cur.version || "—") + '를 실시간으로 확인했습니다.</strong>');
     }).catch(function (err) {
       var g = errorGuidance(err, currentSlug());
-      setLiveResult("");
       setLiveStatus("error", '<strong>' + g.title + '</strong><br>' + g.body + '<br><span class="live-fallback">→ 안내: 화면은 저장된 스냅샷의 패널·방법론 v' + esc(DATA.meta.methodology_version) + ' 표기를 유지합니다.</span>');
+      setLiveResult(liveErrorCardHTML(err, "models", '→ 안내: 화면은 저장된 스냅샷의 패널·방법론 v' + esc(DATA.meta.methodology_version) + ' 표기를 유지합니다.'));
     });
   }
 
@@ -988,8 +1020,8 @@
       setLiveStatus("success", '<strong>성공 — 지역 ' + regs.length + '곳 중 다루는 5개 지역을 실시간으로 확인했습니다.</strong>');
     }).catch(function (err) {
       var g = errorGuidance(err, currentSlug());
-      setLiveResult("");
       setLiveStatus("error", '<strong>' + g.title + '</strong><br>' + g.body + '<br><span class="live-fallback">→ 안내: 화면은 저장된 스냅샷의 5개 지역(천안·아산·청주·서울 강남·종로)을 그대로 유지합니다.</span>');
+      setLiveResult(liveErrorCardHTML(err, "regions", '→ 안내: 화면은 저장된 스냅샷의 5개 지역(천안·아산·청주·서울 강남·종로)을 그대로 유지합니다.'));
     });
   }
 
@@ -1885,6 +1917,8 @@
       if (cc) { ev.preventDefault(); downloadCheckCard(); return; }
       var lv = t.closest("[data-live]");
       if (lv) { ev.preventDefault(); runLive(lv.getAttribute("data-live")); return; }
+      var lr = t.closest("[data-live-retry]");
+      if (lr) { ev.preventDefault(); runLive(lr.getAttribute("data-live-retry")); return; }
       var ex = t.closest("[data-audit-example]");
       if (ex) { ev.preventDefault(); loadAuditExample(ex.getAttribute("data-audit-example")); return; }
       var ac = t.closest("[data-audit-clear]");
@@ -1933,6 +1967,753 @@
       setLiveStatus("", '저장된 스냅샷(측정 주 ' + esc(DATA.meta.week_start) + ') 기준으로 되돌렸습니다.');
     }).catch(function () { toast("스냅샷 리포트를 불러오지 못했습니다."); });
   }
+
+  // ================================================================ 5차: AI 추천 법정
+  var COURT_VERDICTS = {
+    guilty: { stamp: "유죄", actual: "광고·블로그 의존", vote: "유죄 — 광고·블로그 의존", rule: "공공·공식 5% 미만" },
+    hold: { stamp: "집행유예", actual: "편향 주의", vote: "보류 — 추가 확인 필요", rule: "공공·공식 5% 이상 20% 미만" },
+    innocent: { stamp: "무죄", actual: "근거 충분", vote: "무죄 — 근거 충분", rule: "공공·공식 20% 이상" }
+  };
+  var COURT_USER = {
+    guilty: { word: "유죄", sub: "광고·블로그 의존" },
+    hold: { word: "보류", sub: "추가 확인 필요" },
+    innocent: { word: "무죄", sub: "근거 충분" }
+  };
+  var COURT = { slug: null, q: null, step: 0, verdict: null, actualKey: null, fmt: "feed", evidence: {}, loadingSlug: null,
+                lastGood: "health-dental-best-wisdom-tooth", slowTimer: null, timers: [], updateCalendar: null };
+
+  function courtVerdictKey(official) {
+    var o = Number(official || 0);
+    if (o >= 20) return "innocent";
+    if (o >= 5) return "hold";
+    return "guilty";
+  }
+  function courtHasBatchim(word) {
+    var w = String(word || "").trim();
+    if (!w) return false;
+    var c = w.charCodeAt(w.length - 1);
+    return c >= 0xAC00 && c <= 0xD7A3 && ((c - 0xAC00) % 28) !== 0;
+  }
+  function courtObj(word) { return word + (courtHasBatchim(word) ? "을" : "를"); }
+  function courtEntityUrl(slug) { return "https://www.genrank.com/ko-kr/e/" + encodeURIComponent(slug || ""); }
+
+  function courtWitnesses(q) {
+    return (q.responses || []).map(function (r, i) {
+      var top3 = r.top3 || [];
+      var top1 = top3.length ? top3[0] : null;
+      var top1slug = null;
+      if (top1) {
+        (r.entities || []).forEach(function (e) { if (!top1slug && e.name === top1 && e.slug) top1slug = e.slug; });
+        if (!top1slug && r.entities && r.entities.length) top1slug = r.entities[0].slug;
+      }
+      return { no: i + 1, ko: r.ko || r.name || "", weight_pct: r.weight_pct, status: r.status || "ok", top1: top1,
+               top1_slug: top1slug, n_citations: r.n_citations || 0, official_pct: r.official_pct, commercial_pct: r.commercial_pct,
+               top_domain: r.top_domain, top_domain_share: r.top_domain_share, bucket_counts: r.bucket_counts || {} };
+    });
+  }
+  function courtWitnessCardHTML(w, q) {
+    var no = (w.no < 10 ? "0" : "") + w.no;
+    var h = '<li class="witness-card" data-witness="' + w.no + '">';
+    h += '<div class="witness-head"><span class="witness-no">증인 ' + no + '</span><span class="witness-name">' + esc(w.ko) + '</span><span class="witness-w">가중치 ' + w.weight_pct + '%</span></div>';
+    if (w.status !== "ok") {
+      h += '<p class="witness-top"><span class="w-top-label">1순위 지명</span><span class="w-top-none">응답 없음</span></p>';
+      h += '<p class="witness-say">이 질문에 ' + esc(w.ko) + ' 응답은 비어 있었습니다(GenRank.com 기록 상태: ' + esc(String(w.status)) + ').</p>';
+    } else {
+      if (w.top1) {
+        h += '<p class="witness-top"><span class="w-top-label">1순위 지명</span>' + esc(w.top1) + '</p>';
+        h += '<p class="witness-say">“이 질문의 1순위로 ' + esc(courtObj(w.top1)) + ' 지명했습니다.”</p>';
+      } else {
+        h += '<p class="witness-top"><span class="w-top-label">1순위 지명</span><span class="w-top-none">없음 — 업체 이름 없이 답변</span></p>';
+        h += '<p class="witness-say">“이 답변에는 업체 이름이 나오지 않았습니다.”</p>';
+      }
+      var v = verdict(w.official_pct == null ? 0 : w.official_pct);
+      var chips = '<span class="chip">인용 ' + w.n_citations + '건</span>';
+      if (w.n_citations) {
+        chips += '<span class="chip ' + v.chip + '">공공·공식 ' + pct(w.official_pct) + '</span>';
+        chips += '<span class="chip">상업·블로그 ' + pct(w.commercial_pct) + '</span>';
+      }
+      h += '<div class="witness-chips">' + chips + '</div>';
+      if (w.n_citations) h += gauge(w.bucket_counts, w.n_citations, "gauge-sm");
+      h += w.top_domain
+        ? '<p class="witness-dom">최다 인용 <strong>' + esc(w.top_domain) + '</strong> ' + w.top_domain_share + '% · 인용 ' + w.n_citations + '건</p>'
+        : '<p class="witness-dom">인용 출처가 기록되지 않았습니다.</p>';
+    }
+    var src = '<a href="' + esc(safeUrl(q.genrank_url)) + '" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>';
+    if (w.top1_slug) src += '<a class="witness-entity" href="' + esc(courtEntityUrl(w.top1_slug)) + '" target="_blank" rel="noopener">' + esc(w.top1) + ' GenRank 페이지 ↗</a>';
+    h += '<p class="witness-src">' + src + '</p></li>';
+    return h;
+  }
+
+  function courtEvidenceItems(q) {
+    var s = q.summary, b = s.buckets || {}, sh = s.shares || {}, total = s.total_citations || 0;
+    var cr = q.cross || {}, cases = cr.cases || [];
+    var pub = b.public || 0, off = s.official_share || 0;
+    var comm = b.community || 0, commShare = sh.community || 0, remain = total - comm;
+    var items = [];
+    var srcLink = '<a href="' + esc(safeUrl(q.genrank_url)) + '" target="_blank" rel="noopener">GenRank.com 원본 질문·응답 ↗</a>';
+    var body, summ;
+    if (cases.length) {
+      var c0 = cases[0];
+      body = '같은 질문에서 서로 다른 AI가 같은 상업·블로그 도메인을 동시에 인용했습니다 — <strong>' + esc(c0.domain) + '</strong>(' + esc(shortLabel(c0.bucket)) + ') AI <strong>' + c0.n_models + '곳</strong>(' + esc((c0.models || []).join(" · ")) + ') · 인용 ' + c0.count + '건(이 질문 인용의 ' + c0.share + '%).';
+      if (cases.length > 1) body += '<br>함께 걸린 도메인: ' + cases.slice(1, 4).map(function (c) { return esc(c.domain) + ' AI ' + c.n_models + '곳(' + c.count + '건)'; }).join(", ") + '.';
+      summ = '교차 오염 ' + (cr.n_cases || cases.length) + '건 — ' + c0.domain + ' AI ' + c0.n_models + '곳 동시 인용';
+    } else {
+      body = '이 질문에서는 2곳 이상 AI가 같은 상업·블로그 도메인을 동시에 인용한 경우가 없었습니다(교차 오염 0건). 대신 다른 증거를 확인하세요.';
+      summ = '교차 오염 0건';
+    }
+    items.push({ key: "cross", no: 1, title: "교차 오염 도메인 폭로", summary: summ, body: body, link: srcLink });
+    var cd = {};
+    (q.responses || []).forEach(function (r) {
+      if (r.status !== "ok") return;
+      (r.citations || []).forEach(function (c) { if (c.bucket === "community") cd[c.domain] = (cd[c.domain] || 0) + 1; });
+    });
+    var topComm = Object.keys(cd).sort(function (a, b2) { return (cd[b2] - cd[a]) || a.localeCompare(b2); }).slice(0, 3).map(function (d) { return d + " " + cd[d] + "건"; }).join(", ");
+    body = '블로그·카페·SNS 인용 <strong>' + comm + '건(' + commShare + '%)</strong>을 모두 빼면 <strong>' + remain + '건</strong>만 남습니다. 남는 인용 중 공공·공식은 <strong>' + pub + '건(' + off + '%)</strong>입니다.';
+    if (topComm) body += '<br>증발하는 대표 도메인: ' + esc(topComm) + '.';
+    items.push({ key: "vanish", no: 2, title: "블로그·카페 증발 시뮬레이션", summary: '블로그·카페 ' + comm + '건(' + commShare + '%) 증발 → ' + remain + '건 생존', body: body, link: srcLink });
+    var named = 0, backed = 0;
+    (q.responses || []).forEach(function (r) {
+      if (r.status !== "ok") return;
+      if (!(r.top3 || []).length) return;
+      named++;
+      if (((r.bucket_counts || {}).public || 0) > 0) backed++;
+    });
+    if (pub === 0) {
+      body = '공공·공식기관 인용이 <strong>0건</strong>입니다! 1순위를 지명한 AI ' + named + '곳 중 공공·공식 자료로 뒷받침된 답변은 <strong>' + backed + '곳</strong>입니다.';
+      summ = '공공·공식 인용 0건';
+    } else {
+      body = '공공·공식기관 인용은 <strong>' + pub + '건(' + off + '%)</strong>뿐입니다. 1순위를 지명한 AI ' + named + '곳이 민 곳 중 공공·공식 인용으로 뒷받침된 답변은 <strong>' + backed + '곳</strong>입니다. 나머지 인용은 상업·블로그 ' + (s.commercial_share || 0) + '%입니다.';
+      summ = '공공·공식 ' + pub + '건(' + off + '%) · 1순위 뒷받침 ' + backed + '/' + named + '곳';
+    }
+    items.push({ key: "zeropub", no: 3, title: "공공·공식 인용 0건 폭로", summary: summ, body: body, link: srcLink });
+    return items;
+  }
+  function courtEvidenceInner(ev) {
+    return '<div class="ev-head"><span class="ev-no">증거 ' + ev.no + '</span><h4 class="ev-title">' + esc(ev.title) + '</h4><span class="ev-adopted">증거 채택</span></div>' +
+      '<p class="ev-body">' + ev.body + '</p><p class="ev-body ev-src">' + ev.link + '</p>';
+  }
+  function courtShareText(q, userKey, actualKey) {
+    var s = q.summary;
+    var u = COURT_USER[userKey] || COURT_USER.guilty;
+    var a = COURT_VERDICTS[actualKey];
+    var cr = (q.cross && q.cross.cases) || [];
+    var ev1 = cr.length ? cr[0].domain + " AI " + cr[0].n_models + "곳 동시 인용" : "교차 오염 0건";
+    var split = s.distinct_top1 >= 2 ? "AI 6곳 1순위가 " + s.distinct_top1 + "곳으로 갈림" : "AI 6곳 1순위 한목소리";
+    var base = ((DATA && DATA.meta && DATA.meta.site_url) || "").replace(/\/$/, "");
+    return "제2026-1220호 판결문: [" + u.word + "] “" + q.text + "” — 인용 " + s.total_citations + "건 중 공공·공식 " + s.official_share + "% 대 상업·블로그 " + s.commercial_share + "%, " + split + ", " + ev1 + ".\n" +
+      "실측 판정: " + a.stamp + " — 당신의 판결: " + u.word + " (" + (userKey === actualKey ? "일치" : "다른 판단") + ") · 출처: GenRank.com · 측정 주 " + q.week_start + "\n" +
+      "너라면 어떤 판결을 내리겠어요? → " + base + "/";
+  }
+  function courtAppealText(q) {
+    var f = repromptFacts(q);
+    var links = verifyLinksFor(q.category_key);
+    var openings = [
+      "“" + q.text + "”에 대한 추천을 다시 해 주세요.",
+      "“" + q.text + "” 추천을 공공·공식 데이터로만 다시 검증해 주세요.",
+      "“" + q.text + "” 후보들을 아래 기준으로 나란히 비교해 주세요."
+    ];
+    return repromptPrompts(openings, f, links)[0].text;
+  }
+
+  // ---------- 불러오기(느린 응답 안내 + 오류 카드)
+  function courtSlowShow(on) { var el = byId("court-slow"); if (el) el.hidden = !on; }
+  function courtErrorHide() { var el = byId("court-error"); if (el) { el.hidden = true; el.innerHTML = ""; } }
+  function courtErrorShow(err, slug) {
+    var el = byId("court-error"); if (!el) return;
+    var week = (DATA && DATA.meta && DATA.meta.week_start) || "";
+    var title, body;
+    if (err && err.kind === "timeout") {
+      title = "사건 기록 응답이 12초 안에 오지 않았습니다 (시간 초과)";
+      body = "GenRank.com 스냅샷 파일을 불러오지 못했습니다. 잠시 뒤 [다시 시도]를 누르거나, 저장된 검증 스냅샷(측정 주 " + esc(week) + ")으로 계속 재판할 수 있습니다.";
+    } else {
+      title = "사건 기록을 불러오지 못했습니다 — 오프라인 또는 네트워크 오류";
+      body = "요청이 실패했습니다(" + esc((err && err.message) || "network error") + "). [다시 시도]를 누르거나, 저장된 검증 스냅샷(측정 주 " + esc(week) + ")으로 계속 재판하세요.";
+    }
+    el.hidden = false;
+    el.innerHTML = '<div class="api-error-card" role="alert"><h4>' + title + '</h4><p>' + body + '</p>' +
+      '<div class="api-error-actions"><button type="button" class="btn btn-primary btn-sm" data-court-retry="' + esc(slug) + '">다시 시도</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-court-snapshot="1">검증된 스냅샷으로 계속 재판</button></div></div>';
+  }
+  function courtFetchQuestion(slug) {
+    if (Q_CACHE[slug]) return Promise.resolve(Q_CACHE[slug]);
+    return new Promise(function (resolve, reject) {
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      courtSlowShow(false);
+      if (COURT.slowTimer) clearTimeout(COURT.slowTimer);
+      COURT.slowTimer = setTimeout(function () { courtSlowShow(true); }, SLOW_NOTICE_MS);
+      var kill = setTimeout(function () { if (ctrl) ctrl.abort(); }, COURT_TIMEOUT_MS);
+      function done() {
+        clearTimeout(kill);
+        if (COURT.slowTimer) { clearTimeout(COURT.slowTimer); COURT.slowTimer = null; }
+        courtSlowShow(false);
+      }
+      fetch(ROOT + "assets/q/" + encodeURIComponent(slug) + ".json?v=" + DATA_VER, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { done(); Q_CACHE[slug] = (j && j.responses) || []; resolve(Q_CACHE[slug]); })
+        .catch(function (err) { done(); var e = new Error((err && err.message) || "network error"); e.kind = (err && err.name === "AbortError") ? "timeout" : "network"; reject(e); });
+    });
+  }
+
+  function courtCaseLabel(q) {
+    var cat = (DATA.categories[q.category_key] || { name: q.category_key });
+    var reg = q.region_slug ? DATA.regions[q.region_slug] : null;
+    return (reg ? reg.label_full + " 지역" : "전국") + " · " + cat.name;
+  }
+  function courtClearTimers() { COURT.timers.forEach(function (t) { clearTimeout(t); }); COURT.timers = []; }
+
+  function renderCourtCase(q) {
+    var s = q.summary;
+    var cv = courtVerdictKey(s.official_share), cvd = COURT_VERDICTS[cv];
+    var def = byId("defendant"); if (!def) return;
+    def.setAttribute("data-slug", q.slug);
+    var dockCase = byId("dock-case"); if (dockCase) dockCase.textContent = "사건번호 2026-1220 · " + courtCaseLabel(q);
+    var ch = byId("dock-charge"); if (ch) ch.innerHTML = "“" + esc(q.text) + "”<span class=\"charge-sub\">— AI 6곳의 추천, 믿고 돈 써도 되는가</span>";
+    var stamp = byId("court-stamp");
+    if (stamp) {
+      stamp.className = "stamp stamp-" + cv;
+      stamp.setAttribute("aria-label", "실측 판정: " + cvd.stamp + " — " + cvd.actual);
+      stamp.innerHTML = '<span class="stamp-key">실측 판정</span><span class="stamp-word">' + esc(cvd.stamp) + '</span><span class="stamp-sub">' + esc(cvd.actual) + '</span>';
+    }
+    var facts = def.querySelector(".defendant-facts");
+    if (facts) facts.innerHTML = '<div><dt>공공·공식 인용</dt><dd class="num off-num">' + pct(s.official_share) + '</dd></div>' +
+      '<div><dt>상업·블로그 인용</dt><dd class="num com-num">' + pct(s.commercial_share) + '</dd></div>' +
+      '<div><dt>인용 URL</dt><dd class="num">' + s.total_citations + '건</dd></div>';
+    var src = byId("dock-src"); if (src) src.setAttribute("href", q.genrank_url || "#");
+    var note = def.querySelector(".court-note");
+    if (note) note.textContent = "측정 주 " + q.week_start + " 시작 (KST) · 방법론 v" + q.methodology_version + " · 판정 기준: " + cvd.rule + " = " + cvd.stamp + " · AI 추천 결과는 품질·판매 순위가 아닙니다";
+
+    Array.prototype.forEach.call(document.querySelectorAll(".case-chip"), function (c) {
+      c.classList.toggle("is-active", c.getAttribute("data-case-q") === q.slug);
+    });
+    var sel = byId("case-select"); if (sel && sel.value !== q.slug) sel.value = q.slug;
+
+    var flow = byId("court-flow"); if (flow) { flow.setAttribute("data-step", "0"); flow.setAttribute("data-slug", q.slug); }
+    COURT.step = 0; COURT.verdict = null; COURT.actualKey = null; COURT.evidence = {};
+    courtClearTimers();
+    var idle = byId("court-idle");
+    if (idle) { idle.hidden = false; idle.innerHTML = '아직 재판이 열리지 않았습니다 — 위의 <strong>[재판 개정 — AI 6곳 증언 듣기]</strong>를 누르면 ① 증인 심문 → ② 결정적 증거 → ③ 배심원 판결이 10초 안에 이어집니다.'; }
+    for (var i = 1; i <= 3; i++) { var p = byId("court-step-" + i); if (p) p.hidden = true; }
+    Array.prototype.forEach.call(document.querySelectorAll(".court-step"), function (li) { li.classList.remove("is-current", "is-done"); });
+
+    var ws = courtWitnesses(q);
+    var wl = byId("witness-list");
+    if (wl) wl.innerHTML = ws.map(function (w) { return courtWitnessCardHTML(w, q); }).join("");
+    var named = ws.filter(function (w) { return w.status === "ok" && w.top1; }).length;
+    var wsum = byId("witness-summary");
+    if (wsum) wsum.textContent = "증언 대조: AI 6곳 중 " + named + "곳이 1순위를 지명 · 1순위가 " + Math.max(1, s.distinct_top1) + "곳으로 갈림 · 인용 " + s.total_citations + "건 중 공공·공식 " + s.official_share + "% 대 상업·블로그 " + s.commercial_share + "%";
+
+    var evs = courtEvidenceItems(q);
+    var el = byId("evidence-list");
+    if (el) el.innerHTML = evs.map(function (ev) { return '<li class="evidence-card" data-evidence-card="' + esc(ev.key) + '" hidden>' + courtEvidenceInner(ev) + '</li>'; }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".evidence-btn"), function (b) { b.classList.remove("is-used"); });
+    var es = byId("evidence-summary"); if (es) es.textContent = "제출된 증거 0/3";
+    var vr = byId("verdict-result"); if (vr) { vr.hidden = true; vr.innerHTML = ""; vr.className = "verdict-result"; }
+    var vdoc = byId("verdict-doc"); if (vdoc) vdoc.hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll(".verdict-btn"), function (b) { b.classList.remove("is-picked"); });
+    var cvc = byId("verdict-canvas"); if (cvc) cvc.removeAttribute("data-ready");
+  }
+
+  function courtSetStep(n) {
+    if (!COURT.q || n < 1 || n > 3) return;
+    var flow = byId("court-flow"); if (!flow) return;
+    flow.setAttribute("data-step", String(n));
+    var idle = byId("court-idle"); if (idle) idle.hidden = true;
+    for (var i = 1; i <= 3; i++) { var p = byId("court-step-" + i); if (p) p.hidden = (i !== n); }
+    Array.prototype.forEach.call(document.querySelectorAll(".court-step"), function (li) {
+      var k = Number(li.getAttribute("data-step-ind"));
+      li.classList.toggle("is-current", k === n);
+      li.classList.toggle("is-done", k < n);
+    });
+    COURT.step = n;
+    if (n === 1) courtRevealWitnesses(true);
+  }
+  function courtRevealWitnesses(animate) {
+    courtClearTimers();
+    var cards = document.querySelectorAll("#witness-list .witness-card");
+    Array.prototype.forEach.call(cards, function (c, i) {
+      c.classList.remove("is-revealed");
+      if (!animate) { c.classList.remove("is-pending"); return; }
+      c.classList.add("is-pending");
+      var t = setTimeout(function () { c.classList.remove("is-pending"); c.classList.add("is-revealed"); }, 230 * i + 40);
+      COURT.timers.push(t);
+    });
+  }
+
+  function courtEnsureLoaded(slug) {
+    if (COURT.slug === slug && COURT.q) return Promise.resolve(COURT.q);
+    return courtFetchQuestion(slug).then(function (resp) {
+      var q = Object.assign({}, DATA.questions[slug], { responses: resp });
+      COURT.slug = slug; COURT.q = q; COURT.lastGood = slug;
+      courtErrorHide();
+      renderCourtCase(q);
+      return q;
+    });
+  }
+  function courtLoad(slug, opts) {
+    opts = opts || {};
+    if (!DATA || !DATA.questions[slug]) return;
+    COURT.loadingSlug = slug;
+    courtErrorHide();
+    var idle = byId("court-idle");
+    if (idle) { idle.hidden = false; idle.textContent = "사건 기록을 불러오는 중…"; }
+    courtEnsureLoaded(slug).then(function () {
+      COURT.loadingSlug = null;
+      if (opts.autoStart) courtBeginFlow();
+    }).catch(function (err) {
+      COURT.loadingSlug = null;
+      if (idle) { idle.hidden = true; idle.textContent = ""; }
+      courtErrorShow(err, slug);
+    });
+  }
+  function courtFromDesk(slug) {
+    if (!byId("court")) return;
+    if (!slug || !DATA || !DATA.questions[slug]) return;
+    if (COURT.loadingSlug === slug || COURT.slug === slug) return;
+    courtLoad(slug);
+  }
+  function courtSelectCase(slug) {
+    if (!DATA || !DATA.questions[slug]) return;
+    var meta = DATA.questions[slug];
+    state.cat = meta.category_key; state.region = meta.region_slug || "national"; state.q = slug;
+    var sc = byId("sel-cat"), sr = byId("sel-region");
+    if (sc) sc.value = state.cat; if (sr) sr.value = state.region;
+    COURT.loadingSlug = slug; // sync()가 courtFromDesk로 되돌아오지 않게
+    sync(true);
+    courtLoad(slug);
+  }
+  function courtBeginFlow() {
+    if (!COURT.q) { courtStart(); return; }
+    var flow = byId("court-flow");
+    if (flow && flow.getAttribute("data-slug") !== COURT.slug) renderCourtCase(COURT.q);
+    courtSetStep(1);
+    var fl = byId("court-flow");
+    if (fl && fl.scrollIntoView) { try { fl.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
+  }
+  function courtStart() {
+    var def = byId("defendant");
+    if (!COURT.slug && def) COURT.slug = def.getAttribute("data-slug");
+    if (!COURT.slug) return;
+    if (COURT.q && COURT.q.slug === COURT.slug) { courtBeginFlow(); return; }
+    courtLoad(COURT.slug, { autoStart: true });
+  }
+
+  function courtSubmitEvidence(key) {
+    if (!COURT.q) return;
+    var card = document.querySelector('#evidence-list [data-evidence-card="' + key + '"]');
+    if (!card) return;
+    COURT.evidence[key] = true;
+    card.hidden = false;
+    card.classList.remove("is-slam"); void card.offsetWidth; card.classList.add("is-slam");
+    var btn = document.querySelector('.evidence-btn[data-evidence="' + key + '"]');
+    if (btn) btn.classList.add("is-used");
+    var n = Object.keys(COURT.evidence).length;
+    var s = byId("evidence-summary");
+    if (s) s.textContent = n >= 3 ? "3/3 — 모든 증거가 채택되었습니다. 이제 배심원 판결을 내려 주세요." : "제출된 증거 " + n + "/3 — 나머지 증거 버튼도 눌러 보세요.";
+  }
+
+  function courtVerdictPick(userKey) {
+    if (!COURT.q || !COURT_USER[userKey]) return;
+    COURT.verdict = userKey;
+    Array.prototype.forEach.call(document.querySelectorAll(".verdict-btn"), function (b) {
+      b.classList.toggle("is-picked", b.getAttribute("data-verdict") === userKey);
+    });
+    var q = COURT.q, s = q.summary;
+    var actualKey = courtVerdictKey(s.official_share);
+    COURT.actualKey = actualKey;
+    var u = COURT_USER[userKey], a = COURT_VERDICTS[actualKey];
+    var cls, tag, title, detail;
+    if (userKey === actualKey) {
+      cls = "is-match"; tag = "실측과 일치"; title = "판정 일치 — 실측 판정과 같은 결론입니다";
+      detail = "당신은 " + u.word + ", GenRank.com 실측도 " + a.stamp + "입니다. (" + a.rule + ")";
+    } else if (userKey === "guilty" && actualKey === "hold") {
+      cls = "is-partial"; tag = "실측은 집행유예"; title = "엄격한 유죄 — 실측은 집행유예입니다";
+      detail = "공공·공식 " + s.official_share + "%로 " + a.rule + "에 해당해 실측 판정은 " + a.stamp + "(" + a.actual + ")입니다.";
+    } else if (actualKey === "guilty") {
+      if (userKey === "hold") {
+        cls = "is-partial"; tag = "실측은 유죄"; title = "신중한 보류 — 실측 판정은 유죄입니다";
+        detail = "공공·공식 " + s.official_share + "%는 " + a.rule + "라 실측 판정은 " + a.stamp + "(" + a.actual + ")입니다.";
+      } else {
+        cls = "is-against"; tag = "실측과 반대"; title = "실측과 반대 — 실측 판정은 유죄입니다";
+        detail = "공공·공식 " + s.official_share + "% 대 상업·블로그 " + s.commercial_share + "% (" + a.rule + ")라 실측 판정은 " + a.stamp + "입니다.";
+      }
+    } else if (actualKey === "hold") {
+      cls = "is-partial"; tag = "실측은 집행유예"; title = "관대한 무죄 — 실측은 집행유예입니다";
+      detail = "공공·공식 " + s.official_share + "%는 " + a.rule + "라 실측 판정은 " + a.stamp + "(" + a.actual + ")입니다.";
+    } else {
+      if (userKey === "guilty") {
+        cls = "is-against"; tag = "실측과 반대"; title = "실측과 반대 — 실측 판정은 무죄입니다";
+        detail = "공공·공식 " + s.official_share + "%로 " + a.rule + "에 해당해 실측 판정은 " + a.stamp + "(" + a.actual + ")입니다.";
+      } else {
+        cls = "is-partial"; tag = "실측은 무죄"; title = "신중한 보류 — 실측 판정은 무죄입니다";
+        detail = "공공·공식 " + s.official_share + "%로 " + a.rule + "에 해당해 실측 판정은 " + a.stamp + "(" + a.actual + ")입니다.";
+      }
+    }
+    var vr = byId("verdict-result");
+    if (vr) {
+      vr.hidden = false;
+      vr.className = "verdict-result " + cls;
+      vr.innerHTML = '<div class="stamp stamp-' + userKey + ' stamp-slam"><span class="stamp-key">배심원 판결</span><span class="stamp-word">' + esc(u.word) + '</span><span class="stamp-sub">' + esc(u.sub) + '</span></div>' +
+        '<div class="vr-text"><h4>' + esc(title) + '<span class="vr-match-tag">' + esc(tag) + '</span></h4>' +
+        '<p>내 판결: <strong>' + esc(u.word) + ' (' + esc(u.sub) + ')</strong> · 실측 판정: <strong>' + esc(a.stamp + " — " + a.actual) + '</strong></p>' +
+        '<p>' + esc(detail) + ' 공공·공식 ' + s.official_share + '% 대 상업·블로그 ' + s.commercial_share + '% (인용 ' + s.total_citations + '건).</p>' +
+        '<p><a href="' + esc(safeUrl(q.genrank_url)) + '" target="_blank" rel="noopener">GenRank.com 원본 질문·응답에서 이 수치 보기 ↗</a> · <a href="q/' + esc(q.slug) + '/index.html">이 사건 단독 판결문 보기</a></p></div>';
+    }
+    var st = byId("court-stamp");
+    if (st) { st.classList.remove("stamp-slam"); void st.offsetWidth; st.classList.add("stamp-slam"); }
+    var doc = byId("verdict-doc"); if (doc) doc.hidden = false;
+    drawVerdictDoc();
+    var line = byId("vd-share-line");
+    if (line) line.textContent = "공유 문구: " + courtShareText(q, userKey, actualKey);
+    var rec = courtSaveRecord(q, userKey, actualKey, cls.replace("is-", ""));
+    refreshVerdictRecord();
+    return rec;
+  }
+
+  // ---------- 판결문 PNG (Canvas 1080×1350 / 1080×1920)
+  function canvasWrapText(ctx, text, font, maxW) {
+    ctx.font = font;
+    var lines = [], cur = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch === "\n") { lines.push(cur); cur = ""; continue; }
+      var trial = cur + ch;
+      if (ctx.measureText(trial).width > maxW && cur) { lines.push(cur); cur = ch; } else cur = trial;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function canvasRoundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function canvasStampBox(ctx, x, y, size, label, word, sub, key) {
+    var col = { guilty: "#E5352E", hold: "#B45309", innocent: "#059669" }[key] || "#191F28";
+    var bg = { guilty: "#FFF3F2", hold: "#FFF8E8", innocent: "#EEFCF6" }[key] || "#F2F4F6";
+    ctx.save();
+    ctx.translate(x + size / 2, y + size / 2);
+    ctx.rotate(-6 * Math.PI / 180);
+    canvasRoundRect(ctx, -size / 2, -size / 2, size, size, size * 0.14);
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = Math.max(4, size * 0.034); ctx.strokeStyle = col; ctx.stroke();
+    canvasRoundRect(ctx, -size / 2 + 10, -size / 2 + 10, size - 20, size - 20, size * 0.1);
+    ctx.lineWidth = Math.max(2, size * 0.014); ctx.strokeStyle = col; ctx.stroke();
+    ctx.fillStyle = col; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "800 " + Math.round(size * 0.095) + "px " + CC_FONT;
+    ctx.fillText(label, 0, -size * 0.27);
+    ctx.font = "800 " + Math.round(size * 0.3) + "px " + CC_FONT;
+    ctx.fillText(word, 0, 0);
+    ctx.font = "700 " + Math.round(size * 0.085) + "px " + CC_FONT;
+    ctx.fillText(sub, 0, size * 0.27);
+    ctx.restore();
+  }
+  function drawVerdictDoc() {
+    var cv = byId("verdict-canvas"); if (!cv || !COURT.q || !COURT.verdict) return;
+    var q = COURT.q, s = q.summary;
+    var fmt = COURT.fmt === "story" ? "story" : "feed";
+    var W = 1080, H = fmt === "story" ? 1920 : 1350;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    var ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    var CARD = "#FFFFFF", INK = "#191F28", INK2 = "#4E5968", INK3 = "#6B7684", LINE = "#E5E8EB", BLUE = "#3182F6", RED = "#E5352E", GREEN = "#059669";
+    ctx.fillStyle = "#F4F6F8"; ctx.fillRect(0, 0, W, H);
+    var M = fmt === "story" ? 64 : 48;
+    canvasRoundRect(ctx, M, M, W - M * 2, H - M * 2, 44); ctx.fillStyle = CARD; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
+    var pad = fmt === "story" ? 86 : 76;
+    var x0 = M + pad, x1 = W - M - pad, cw = x1 - x0;
+    var k = fmt === "story" ? 1.24 : 1;
+    var y = M + (fmt === "story" ? 104 : 66);
+    ctx.textBaseline = "middle";
+
+    // 브랜드 행
+    canvasRoundRect(ctx, x0, y, 48, 48, 12); ctx.fillStyle = INK; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "800 " + Math.round(24 * k) + "px " + CC_FONT; ctx.fillText("법", x0 + 24, y + 26);
+    ctx.textAlign = "left"; ctx.fillStyle = INK; ctx.font = "800 " + Math.round(28 * k) + "px " + CC_FONT; ctx.fillText("AI 추천 법정", x0 + 62, y + 25);
+    ctx.textAlign = "right"; ctx.fillStyle = INK3; ctx.font = "600 " + Math.round(20 * k) + "px " + CC_FONT; ctx.fillText("GenRank.com 실측 · 측정 주 " + (q.week_start || ""), x1, y + 25);
+    y += Math.round(84 * k);
+
+    ctx.textAlign = "left"; ctx.fillStyle = BLUE; ctx.font = "800 " + Math.round(22 * k) + "px " + CC_FONT;
+    ctx.fillText("사건 판결문 · 제2026-1220호", x0, y + 12);
+    y += Math.round(44 * k);
+
+    ctx.fillStyle = INK; ctx.font = "800 " + Math.round(52 * k) + "px " + CC_FONT; ctx.textBaseline = "top";
+    var qfont = "800 " + Math.round(52 * k) + "px " + CC_FONT;
+    canvasWrapText(ctx, "“" + q.text + "”", qfont, cw).slice(0, 3).forEach(function (ln) { ctx.fillText(ln, x0, y); y += Math.round(64 * k); });
+    y += Math.round(6 * k);
+
+    ctx.fillStyle = INK3; ctx.font = "600 " + Math.round(20 * k) + "px " + CC_FONT;
+    var defLine = "피고인 · AI 추천 6곳 — " + ((DATA && DATA.meta && DATA.meta.models) || []).map(function (m) { return m.ko; }).join(" · ");
+    canvasWrapText(ctx, defLine, "600 " + Math.round(20 * k) + "px " + CC_FONT, cw).slice(0, 3).forEach(function (ln) { ctx.fillText(ln, x0, y); y += Math.round(28 * k); });
+    y += Math.round(12 * k);
+
+    // 도장 + 요약
+    var user = COURT_USER[COURT.verdict] || COURT_USER.guilty;
+    var actualKey = COURT.actualKey || courtVerdictKey(s.official_share);
+    var act = COURT_VERDICTS[actualKey];
+    var stampSize = Math.round(192 * k);
+    canvasStampBox(ctx, x0 + 14, y + 4, stampSize, "배심원 판결", user.word, user.sub, COURT.verdict);
+    var tx = x0 + stampSize + 58;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillStyle = INK3; ctx.font = "700 " + Math.round(20 * k) + "px " + CC_FONT; ctx.fillText("배심원 판결", tx, y + 6);
+    ctx.fillStyle = INK; ctx.font = "800 " + Math.round(42 * k) + "px " + CC_FONT; ctx.fillText(user.word + " · " + user.sub, tx, y + 34);
+    ctx.fillStyle = INK2; ctx.font = "700 " + Math.round(23 * k) + "px " + CC_FONT;
+    ctx.fillText("실측 판정: " + act.stamp + " (" + act.actual + ") — " + (COURT.verdict === actualKey ? "일치" : "다른 판단"), tx, y + 98);
+    ctx.fillStyle = INK3; ctx.font = "600 " + Math.round(20 * k) + "px " + CC_FONT;
+    ctx.fillText("공공·공식 " + s.official_share + "% 대 상업·블로그 " + s.commercial_share + "%", tx, y + 134);
+    y += stampSize + Math.round(26 * k);
+
+    // 수치 3종
+    var cols = [
+      { v: pct(s.official_share), l: "공공·공식 인용", c: GREEN },
+      { v: pct(s.commercial_share), l: "상업·블로그 인용", c: RED },
+      { v: s.total_citations + "건", l: "AI 6곳 인용 URL", c: INK }
+    ];
+    var colW = cw / 3;
+    cols.forEach(function (c, i) {
+      ctx.fillStyle = INK3; ctx.font = "700 " + Math.round(19 * k) + "px " + CC_FONT; ctx.fillText(c.l, x0 + colW * i, y);
+      ctx.fillStyle = c.c; ctx.font = "800 " + Math.round(52 * k) + "px " + CC_FONT; ctx.fillText(c.v, x0 + colW * i, y + Math.round(26 * k));
+    });
+    y += Math.round(96 * k);
+
+    // 게이지
+    var bx = x0, bw = cw, bh = Math.round(18 * k), gap = 4;
+    canvasRoundRect(ctx, bx, y, bw, bh, bh / 2); ctx.fillStyle = LINE; ctx.fill();
+    var bcol = { public: "#00B478", media: "#00A5C8", community: "#F04452", platform: "#3182F6", own: "#FFB020", other: "#C9D1DA" };
+    var items = BUCKET_ORDER.filter(function (b) { return (s.buckets[b] || 0) > 0; });
+    if (s.total_citations && items.length) {
+      var usable = bw - gap * (items.length - 1), cx = bx;
+      items.forEach(function (b, i) {
+        var w = i === items.length - 1 ? bx + bw - cx : Math.max(2, Math.round(usable * (s.buckets[b] || 0) / s.total_citations));
+        canvasRoundRect(ctx, cx, y, w, bh, Math.min(bh / 2, w / 2)); ctx.fillStyle = bcol[b] || "#C9D1DA"; ctx.fill();
+        cx += w + gap;
+      });
+    }
+    y += bh + Math.round(24 * k);
+
+    // 결정적 증거
+    ctx.fillStyle = BLUE; ctx.font = "800 " + Math.round(20 * k) + "px " + CC_FONT; ctx.fillText("결정적 증거", x0, y);
+    y += Math.round(34 * k);
+    courtEvidenceItems(q).forEach(function (ev) {
+      ctx.fillStyle = RED; ctx.font = "800 " + Math.round(21 * k) + "px " + CC_FONT; ctx.fillText("증거 " + ev.no, x0, y);
+      ctx.fillStyle = INK; ctx.font = "700 " + Math.round(21 * k) + "px " + CC_FONT;
+      canvasWrapText(ctx, ev.summary, "700 " + Math.round(21 * k) + "px " + CC_FONT, cw - 84).slice(0, 2).forEach(function (ln) { ctx.fillText(ln, x0 + 84, y); y += Math.round(30 * k); });
+      y += Math.round(6 * k);
+    });
+
+    // 증인 6곳의 1순위 (한 줄씩)
+    ctx.fillStyle = BLUE; ctx.font = "800 " + Math.round(20 * k) + "px " + CC_FONT; ctx.fillText("증인 6곳의 1순위 — 말이 제각각인가?", x0, y);
+    y += Math.round(32 * k);
+    courtWitnesses(q).forEach(function (w) {
+      ctx.fillStyle = INK3; ctx.font = "700 " + Math.round(19 * k) + "px " + CC_FONT;
+      var nm = w.ko + " — ";
+      ctx.fillText(nm, x0, y);
+      var off = ctx.measureText(nm).width;
+      ctx.fillStyle = w.top1 ? INK : INK3; ctx.font = (w.top1 ? "700 " : "600 ") + Math.round(19 * k) + "px " + CC_FONT;
+      var val = w.top1 || ("업체명 없음" + (w.status === "ok" && w.n_citations ? " (공공·공식 " + (w.official_pct || 0) + "%)" : ""));
+      while (ctx.measureText(val).width > cw - off && val.length > 2) val = val.slice(0, -1);
+      ctx.fillText(val, x0 + off, y);
+      y += Math.round(30 * k);
+    });
+
+    // 푸터 (글자 크기는 비율과 무관하게 고정 — 카드 밖으로 넘치지 않게)
+    var fy = H - M - (fmt === "story" ? 138 : 108);
+    ctx.strokeStyle = LINE; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, fy); ctx.lineTo(x1, fy); ctx.stroke();
+    ctx.fillStyle = INK; ctx.font = "800 22px " + CC_FONT;
+    ctx.fillText("너라면 어떤 판결? → AI 추천 법정 · victory6451.github.io/genrank-factcheck", x0, fy + 26);
+    ctx.fillStyle = INK3; ctx.font = "600 18px " + CC_FONT;
+    ctx.fillText("출처: GenRank.com · 측정 주 " + (q.week_start || "") + " · AI 추천 결과는 품질·판매 순위가 아닙니다", x0, fy + 60);
+    cv.setAttribute("data-ready", "1");
+    cv.setAttribute("data-format", fmt);
+  }
+  function downloadVerdictDoc() {
+    var cv = byId("verdict-canvas"); if (!cv || !COURT.verdict) return;
+    var name = "genrank-verdict-" + (COURT.slug || "case") + "-" + (COURT.fmt === "story" ? "9x16" : "4x5") + ".png";
+    function save(blob) {
+      if (!blob) { toast("판결문 PNG를 만들지 못했습니다."); return; }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 600);
+      toast("판결문 PNG(" + (COURT.fmt === "story" ? "1080×1920" : "1080×1350") + ")를 저장했습니다: " + name);
+    }
+    if (cv.toBlob) cv.toBlob(save, "image/png"); else save(null);
+  }
+
+  // ---------- 내 판결 기록장 (localStorage — 이 브라우저에만)
+  function loadVerdicts() {
+    try { var raw = localStorage.getItem(STORE_VERDICTS); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
+  }
+  function saveVerdicts(list) { try { localStorage.setItem(STORE_VERDICTS, JSON.stringify(list)); } catch (e) { /* 저장 불가(시크릿 모드 등) */ } }
+  function courtSaveRecord(q, userKey, actualKey, matchKey) {
+    var s = q.summary;
+    var rec = { slug: q.slug, text: q.text, category_key: q.category_key, region_slug: q.region_slug || null,
+      week_start: q.week_start, ts: new Date().toISOString(), user: userKey, actual: actualKey, match: matchKey,
+      official_share: s.official_share, commercial_share: s.commercial_share, total_citations: s.total_citations, top_domain: s.top_domain || null };
+    var list = loadVerdicts().filter(function (x) { return x.slug !== q.slug; });
+    list.unshift(rec);
+    saveVerdicts(list.slice(0, 200));
+    return rec;
+  }
+  function courtRecordText(list) {
+    var lines = ["[AI 추천 법정] 내 판결 기록장 — " + list.length + "건 (이 브라우저에만 저장됨 · 출처: GenRank.com 실측)"];
+    list.forEach(function (it, i) {
+      var u = COURT_USER[it.user] || { word: it.user }, a = COURT_VERDICTS[it.actual] || { stamp: it.actual };
+      var mt = { match: "일치", partial: "부분 일치", against: "반대" }[it.match] || it.match;
+      lines.push((i + 1) + ". “" + it.text + "” — 내 판결 " + u.word + " · 실측 " + a.stamp + "(" + mt + ") · 공공·공식 " + it.official_share + "% 대 상업·블로그 " + it.commercial_share + "% (인용 " + it.total_citations + "건, 측정 주 " + it.week_start + ")");
+      lines.push("   " + ((DATA && DATA.meta && DATA.meta.site_url) || "") + "/q/" + it.slug + "/index.html");
+    });
+    lines.push("다음 측정 주: " + ((DATA && DATA.meta && DATA.meta.next_week_start) || "") + " (일) 00:00 KST — 같은 사건을 다시 재판(재심)해 변화를 확인해 보세요.");
+    lines.push("AI 추천 결과는 품질·판매 순위가 아닙니다.");
+    return lines.join("\n");
+  }
+  function refreshVerdictRecord() {
+    var cntEl = byId("vr-count"); if (!cntEl) return;
+    var list = loadVerdicts();
+    cntEl.textContent = list.length + "건";
+    var matchN = list.filter(function (x) { return x.match === "match"; }).length;
+    var guiltyN = list.filter(function (x) { return x.user === "guilty"; }).length;
+    var stats = byId("vr-stats");
+    if (stats) stats.innerHTML =
+      '<div class="vr-stat"><b class="num">' + list.length + '</b><span>내가 판결한 사건</span></div>' +
+      '<div class="vr-stat"><b class="num">' + (list.length ? Math.round(matchN / list.length * 100) + '%' : '0%') + '</b><span>내 판결의 실측 일치율 (' + matchN + '/' + list.length + ')</span></div>' +
+      '<div class="vr-stat"><b class="num">' + (list.length ? guiltyN + '건' : '—') + '</b><span>내가 내린 유죄 판결</span></div>';
+    var ul = byId("vr-list");
+    if (ul) {
+      if (!list.length) {
+        ul.innerHTML = '<li class="empty-state"><p class="empty-title">아직 내린 판결이 없습니다</p><p class="empty-body">위에서 재판을 열어 AI 6곳의 증언과 증거를 듣고, 유죄·보류·무죄 중 하나로 판결해 보세요. 판결은 이 브라우저에만 저장됩니다.</p><div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" data-court-jump="court">재판 개정하러 가기</button></div></li>';
+      } else {
+        ul.innerHTML = list.map(function (it) {
+          var u = COURT_USER[it.user] || { word: it.user }, a = COURT_VERDICTS[it.actual] || { stamp: it.actual };
+          var mt = { match: "실측 일치", partial: "부분 일치", against: "실측과 반대" }[it.match] || it.match;
+          var chip = it.user === "guilty" ? "chip-bad" : it.user === "hold" ? "chip-warn" : "chip-good";
+          return '<li class="vr-item"><div class="vr-item-main"><p class="vr-item-q"><a href="q/' + esc(it.slug) + '/index.html">“' + esc(it.text) + '”</a></p>' +
+            '<p class="vr-item-meta">내 판결 ' + esc(u.word) + ' · 실측 ' + esc(a.stamp) + ' · ' + esc(mt) + ' · 공공·공식 ' + it.official_share + '% 대 상업·블로그 ' + it.commercial_share + '% (인용 ' + it.total_citations + '건) · 측정 주 ' + esc(it.week_start) + ' · ' + esc(fmtDateTime(it.ts)) +
+            ' · <button type="button" class="vr-replay" data-court-replay="' + esc(it.slug) + '">다시 재판</button></p></div>' +
+            '<div class="vr-item-badges"><span class="chip ' + chip + '">내 판결 ' + esc(u.word) + '</span><span class="chip">실측 ' + esc(a.stamp) + '</span></div></li>';
+        }).join("");
+      }
+    }
+    if (COURT.updateCalendar) COURT.updateCalendar();
+  }
+
+  function bindCourtEvents() {
+    document.addEventListener("click", function (ev) {
+      var t = ev.target; if (!t || !t.closest) return;
+      var chip = t.closest(".case-chip");
+      if (chip) { ev.preventDefault(); courtSelectCase(chip.getAttribute("data-case-q")); return; }
+      if (t.closest("#court-start")) { ev.preventDefault(); courtStart(); return; }
+      var step = t.closest(".court-step");
+      if (step) {
+        var flow = byId("court-flow");
+        var n = Number(step.getAttribute("data-step-ind"));
+        if (flow && flow.getAttribute("data-step") !== "0" && n >= 1 && n <= 3) courtSetStep(n);
+        return;
+      }
+      if (t.closest("#court-to-evidence")) { ev.preventDefault(); courtSetStep(2); return; }
+      if (t.closest("#court-to-verdict")) { ev.preventDefault(); courtSetStep(3); return; }
+      var eb = t.closest(".evidence-btn[data-evidence]");
+      if (eb) { ev.preventDefault(); courtSubmitEvidence(eb.getAttribute("data-evidence")); return; }
+      var vb = t.closest(".verdict-btn[data-verdict]");
+      if (vb) { ev.preventDefault(); courtVerdictPick(vb.getAttribute("data-verdict")); return; }
+      var fb = t.closest(".fmt-btn[data-fmt]");
+      if (fb) {
+        ev.preventDefault(); COURT.fmt = fb.getAttribute("data-fmt");
+        Array.prototype.forEach.call(document.querySelectorAll(".fmt-btn"), function (b) { b.classList.toggle("is-active", b === fb); });
+        drawVerdictDoc(); return;
+      }
+      if (t.closest("#vd-download")) { ev.preventDefault(); downloadVerdictDoc(); return; }
+      if (t.closest("#vd-copy")) {
+        ev.preventDefault();
+        if (COURT.q && COURT.verdict) copyText(courtShareText(COURT.q, COURT.verdict, COURT.actualKey || courtVerdictKey(COURT.q.summary.official_share)), "공유 문구를 복사했습니다. 인스타·카톡·단톡방에 붙여 넣어 보세요.");
+        return;
+      }
+      if (t.closest("#vd-appeal")) {
+        ev.preventDefault();
+        if (COURT.q) copyText(courtAppealText(COURT.q), "항소장(반박 재질문)을 복사했습니다. 원본 AI(ChatGPT·Gemini·네이버 AI)에 그대로 붙여 넣어 보세요.");
+        return;
+      }
+      if (t.closest("#vd-again")) {
+        ev.preventDefault();
+        var sel = byId("case-select"); if (sel) { try { sel.focus({ preventScroll: true }); } catch (e) {} }
+        var c0 = byId("court"); if (c0 && c0.scrollIntoView) { try { c0.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
+        toast("위의 사건 칩이나 드롭다운에서 다른 사건을 고르세요.");
+        return;
+      }
+      var retry = t.closest("[data-court-retry]");
+      if (retry) { ev.preventDefault(); courtLoad(retry.getAttribute("data-court-retry"), { autoStart: false }); return; }
+      if (t.closest("[data-court-snapshot]")) {
+        ev.preventDefault();
+        var fbSlug = (COURT.lastGood && DATA.questions[COURT.lastGood]) ? COURT.lastGood : "health-dental-best-wisdom-tooth";
+        toast("저장된 검증 스냅샷(측정 주 " + ((DATA && DATA.meta && DATA.meta.week_start) || "") + ")으로 계속 재판합니다.");
+        var fbm = DATA.questions[fbSlug];
+        COURT.slug = null; COURT.q = null;
+        state.cat = fbm.category_key; state.region = fbm.region_slug || "national"; state.q = fbSlug;
+        COURT.loadingSlug = fbSlug;
+        var sc = byId("sel-cat"), sr = byId("sel-region");
+        if (sc) sc.value = state.cat; if (sr) sr.value = state.region;
+        sync(true);
+        courtLoad(fbSlug);
+        return;
+      }
+      var jump = t.closest("[data-court-jump]");
+      if (jump) {
+        ev.preventDefault();
+        var cj = byId(jump.getAttribute("data-court-jump") || "court");
+        if (cj && cj.scrollIntoView) { try { cj.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
+        return;
+      }
+      var rp = t.closest("[data-court-replay]");
+      if (rp) {
+        ev.preventDefault();
+        courtSelectCase(rp.getAttribute("data-court-replay"));
+        var c2 = byId("court"); if (c2 && c2.scrollIntoView) { try { c2.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
+        return;
+      }
+    });
+    var sel = byId("case-select");
+    if (sel) sel.addEventListener("change", function () { if (sel.value) courtSelectCase(sel.value); });
+    var vt = byId("vr-text"); if (vt) vt.addEventListener("click", function () { copyText(courtRecordText(loadVerdicts()), "내 판결 기록을 텍스트로 복사했습니다."); });
+    var vj = byId("vr-json"); if (vj) vj.addEventListener("click", function () {
+      var payload = { exported_at: new Date().toISOString(), service: "AI 추천 법정 (GenRank.com 스냅샷)", snapshot_week_start: (DATA && DATA.meta && DATA.meta.week_start) || null, items: loadVerdicts() };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "genrank-verdicts-" + ((DATA && DATA.meta && DATA.meta.week_start) || "export") + ".json";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 600);
+      toast("내 판결 기록 " + loadVerdicts().length + "건을 JSON 파일로 내보냈습니다.");
+    });
+    var vcal = byId("vr-cal");
+    if (vcal) {
+      COURT.updateCalendar = function () {
+        if (!DATA || !DATA.meta) return;
+        var next = DATA.meta.next_week_start || "";
+        var list = loadVerdicts();
+        var dt = String(next).replace(/-/g, "");
+        var title = "AI 추천 법정 재심" + (list.length ? " (" + list.length + "개 사건)" : "");
+        var lines = list.map(function (it) {
+          return "· " + it.text + " — 내 판결 " + (COURT_USER[it.user] || {}).word + " / 실측 " + (COURT_VERDICTS[it.actual] || {}).stamp + " (" + it.week_start + ")";
+        });
+        lines.push("새 측정 주(" + next + " 00:00 KST)가 시작되면 같은 사건을 다시 재판(재심)해 변화를 확인하세요.");
+        lines.push((DATA.meta.site_url || "") + "/");
+        vcal.href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(title) + "&dates=" + dt + "T000000Z/" + dt + "T003000Z&details=" + encodeURIComponent(lines.join("\n"));
+      };
+    }
+  }
+  function initCourt() {
+    if (!byId("court")) return;
+    var def = byId("defendant");
+    COURT.slug = def ? def.getAttribute("data-slug") : null;
+    bindCourtEvents();
+    refreshVerdictRecord();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { if (COURT.verdict) drawVerdictDoc(); });
+    }
+    // 기본 사건 응답 원문을 조용히 미리 불러 둔다(첫 [재판 개정]이 빨라지도록). 실패해도 조용히 둔다.
+    if (COURT.slug) courtFetchQuestion(COURT.slug).catch(function () {});
+  }
+
 
   function initHome() {
     var body = byId("report-body");
@@ -2021,6 +2802,7 @@
     bindActionBar();
     bindGlobalClicks();
     loadKeyFromSession();
+    initCourt();
     if (byId("report-body") && byId("sel-cat")) initHome();
     else { initStaticPage(); initCheckCard(); }
   }
