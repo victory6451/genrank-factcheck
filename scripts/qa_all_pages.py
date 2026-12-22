@@ -45,6 +45,10 @@ with sync_playwright() as p:
                 scenario: q('.scenario-chip'), genrankLinks: q('a[href^="https://www.genrank.com"]'),
                 auditInput: q('#audit-input'), auditRun: q('#audit-run'), cross: q('#cross'), timeline: q('#timeline'),
                 weekBanner: q('#week-banner'), qcross: q('.qcross'),
+                reprompt: q('#reprompt'), rpCard: q('#reprompt .rp-card'), rpCopy: q('#reprompt [data-copy-el]'),
+                checkcard: q('#checkcard'), ccCanvas: q('.cc-canvas'), ccReady: (document.querySelector('.cc-canvas')||{}).getAttribute ? (document.querySelector('.cc-canvas')||{}).getAttribute('data-ready') : null,
+                simulator: q('#simulator'), simToggle: q('[data-sim-filter]'), simResult: q('#sim-result'),
+                emptyState: q('.empty-state'),
                 attribution: document.body.innerText.includes('출처: GenRank.com'),
                 apiRouteLink: q('a[href="services-health-dental/index.html"]') >= 0,
                 hrefs: Array.from(document.querySelectorAll('a[href]')).map(a => a.getAttribute('href'))
@@ -64,12 +68,28 @@ with sync_playwright() as p:
                             ("auditInput", 1), ("auditRun", 1), ("cross", 1), ("timeline", 1), ("weekBanner", 1)]:
                 if info[k] < need:
                     problems.append("missing " + k)
+            for k, need in [("reprompt", 1), ("rpCard", 3), ("rpCopy", 3), ("checkcard", 1), ("ccCanvas", 1),
+                            ("simulator", 1), ("simToggle", 4), ("simResult", 1)]:
+                if info[k] < need:
+                    problems.append("missing-v4 " + k)
+            try:
+                pg.wait_for_function("() => { const c = document.querySelector('.cc-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=8000)
+                if pg.evaluate("(() => { const c = document.querySelector('.cc-canvas'); const d = c.getContext('2d').getImageData(5,5,1,1).data; return c.width > 1000 && d[3] > 0; })()") is not True:
+                    problems.append("checkcard-canvas-blank")
+            except Exception as e:
+                problems.append("checkcard-not-drawn " + str(e)[:60])
             if info["scenario"] < 4:
                 problems.append("scenario<4")
         elif path.startswith("q/"):
-            for k in ("actionBar", "receipt", "verifyLink", "qcross"):
+            for k in ("actionBar", "receipt", "verifyLink", "qcross", "reprompt", "checkcard", "ccCanvas"):
                 if info[k] < 1:
                     problems.append("missing " + k)
+            if info["rpCard"] < 3:
+                problems.append("missing rpCard")
+            try:
+                pg.wait_for_function("() => { const c = document.querySelector('.cc-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=8000)
+            except Exception as e:
+                problems.append("q-checkcard-not-drawn " + str(e)[:60])
         elif path.startswith("c/"):
             if info["verifyPanel"] < 1:
                 problems.append("missing verifyPanel")
@@ -107,6 +127,8 @@ with sync_playwright() as p:
     mp.wait_for_timeout(700)
     if mp.locator("#audit-result").get_attribute("hidden") is not None:
         bad.append(("audit-result-hidden",))
+    if mp.locator("#reprompt-audit .rp-card").count() < 3:
+        bad.append(("audit-reprompt-missing", mp.locator("#reprompt-audit .rp-card").count()))
     sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
     if sw > cw + 1:
         bad.append(("mobile-overflow-after-audit", sw, cw))
@@ -117,6 +139,30 @@ with sync_playwright() as p:
     sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
     if sw > cw + 1:
         bad.append(("mobile-overflow-after-audit2", sw, cw))
+    # 4차: 모바일 빈 상태 카드(복붙 감별기 빈 입력·시뮬레이터 0건)
+    mp.fill("#audit-input", "")
+    mp.locator("#audit-run").click(); mp.wait_for_timeout(300)
+    if mp.locator("#audit-result .empty-state [data-audit-example]").count() < 1:
+        bad.append(("mobile-audit-empty-state",))
+    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    if sw > cw + 1:
+        bad.append(("mobile-overflow-audit-empty", sw, cw))
+    mp.goto(BASE + "/index.html", wait_until="networkidle")
+    mp.locator("#simulator").scroll_into_view_if_needed(); mp.wait_for_timeout(300)
+    mp.locator('[data-sim-filter="community"]').check(); mp.wait_for_timeout(300)
+    if "1,937" not in mp.locator("#sim-result .sim-headline").inner_text():
+        bad.append(("mobile-sim-toggle", mp.locator("#sim-result .sim-headline").inner_text()[:80]))
+    mp.screenshot(path="scratch/qa_mobile_simulator.png")
+    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    if sw > cw + 1:
+        bad.append(("mobile-overflow-simulator", sw, cw))
+    mp.locator("#reprompt").scroll_into_view_if_needed(); mp.wait_for_timeout(300)
+    mp.screenshot(path="scratch/qa_mobile_reprompt.png")
+    mp.locator("#checkcard").scroll_into_view_if_needed(); mp.wait_for_timeout(300)
+    mp.screenshot(path="scratch/qa_mobile_checkcard.png")
+    sw, cw = mp.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    if sw > cw + 1:
+        bad.append(("mobile-overflow-checkcard", sw, cw))
     mp.goto(BASE + "/q/services-health-dental--cheonan/index.html", wait_until="load")
     mp.screenshot(path="scratch/qa_mobile_question.png")
     mp.goto(BASE + "/index.html", wait_until="load")
@@ -126,6 +172,73 @@ with sync_playwright() as p:
     mp.locator("h3.sec-title").nth(3).scroll_into_view_if_needed(); mp.wait_for_timeout(200)
     mp.screenshot(path="scratch/qa_mobile_category_tables.png")
     mctx.close()
+
+    # ---------------- 4차: 빈 상태·0건·새 기능 인터랙션 점검 (데스크톱) ----------------
+    ectx = b.new_context(viewport={"width": 1440, "height": 1000})
+    ep = ectx.new_page()
+    eerrs = []
+    ep.on("pageerror", lambda e: eerrs.append("pageerror " + str(e)))
+    ep.on("console", lambda m: eerrs.append("console " + m.text) if m.type == "error" else None)
+    ep.goto(BASE + "/index.html", wait_until="networkidle")
+    ep.wait_for_timeout(800)
+    def expect(cond, tag):
+        if not cond:
+            bad.append(("empty-state:" + tag,))
+    # 1) 내 감별함 빈 상태
+    expect(ep.locator("#gamham .empty-state [data-gm=sample-add]").count() >= 1, "gamham-empty")
+    # 2) 복붙 감별기 빈 입력 → 빈 상태 카드 + 예시 버튼
+    ep.locator("#audit-run").click(); ep.wait_for_timeout(250)
+    expect(ep.locator("#audit-result .empty-state [data-audit-example]").count() >= 1, "audit-empty-input")
+    ep.locator("#audit-result .empty-state [data-audit-example]").first.click(); ep.wait_for_timeout(700)
+    expect(ep.locator("#reprompt-audit .rp-card").count() == 3, "audit-dental-reprompt")
+    ep.fill("#audit-input", "사랑니 발치 잘하는 치과는 동네에서 상담받아 보세요. 링크는 없습니다.")
+    ep.locator("#audit-run").click(); ep.wait_for_timeout(500)
+    expect(ep.locator("#audit-result .empty-state [data-audit-example]").count() >= 1 and ep.locator("#audit-result .empty-state [data-audit-clear]").count() >= 1, "audit-zero-links")
+    # 3) 시뮬레이터 토글 수치 · 검색 0건 · 필터 후 0건 · 초기화
+    ep.locator('[data-sim-filter="community"]').check(); ep.wait_for_timeout(250)
+    expect("1,937" in ep.locator("#sim-result .sim-headline").inner_text(), "sim-community-1937")
+    ep.locator('[data-sim-filter="publicmedia"]').check(); ep.wait_for_timeout(250)
+    expect("108" in ep.locator("#sim-result .sim-headline").inner_text(), "sim-publicmedia-108")
+    ep.locator("#sim-reset").click(); ep.wait_for_timeout(250)
+    expect("2,530" in ep.locator("#sim-result .sim-headline").inner_text(), "sim-reset")
+    ep.fill("#sim-search", "zzzz없는질문"); ep.wait_for_timeout(250)
+    expect(ep.locator("#sim-result .empty-state [data-sim-reset]").count() >= 1, "sim-search-0")
+    ep.locator("#sim-result .empty-state [data-sim-reset]").click(); ep.wait_for_timeout(250)
+    ep.select_option("#sim-q", "services-health-dental--cheonan"); ep.wait_for_timeout(250)
+    ep.locator('[data-sim-filter="publicmedia"]').check(); ep.wait_for_timeout(250)
+    expect(ep.locator("#sim-result .empty-state [data-sim-reset]").count() >= 1, "sim-filter-0")
+    ep.locator("#sim-result .empty-state [data-sim-reset]").click(); ep.wait_for_timeout(250)
+    # 4) 감별 데스크: 측정 문항 없는 지역×분야 조합 → 빈 상태 카드 → 초기화
+    ep.select_option("#sel-region", "cheonan")
+    ep.select_option("#sel-cat", "services-financial-insurance")
+    ep.wait_for_timeout(500)
+    expect(ep.locator("#report-body .empty-state [data-empty=reset-desk]").count() == 1, "desk-no-combo")
+    ep.locator("#report-body .empty-state [data-empty=reset-desk]").click(); ep.wait_for_timeout(700)
+    expect("사랑니" in ep.locator(".report-q").inner_text(), "desk-reset")
+    # 5) 반박 재질문 복사 버튼 3개 + 체크카드 캔버스
+    expect(ep.locator("#reprompt [data-copy-el]").count() == 3, "reprompt-copy-buttons")
+    expect(ep.locator(".cc-canvas").get_attribute("data-ready") == "1", "checkcard-drawn")
+    ep.locator("#reprompt [data-copy-el]").first.click(); ep.wait_for_timeout(250)
+    expect("복사했습니다" in (ep.locator("#toast").inner_text() if ep.locator("#toast").count() else ""), "reprompt-copy-toast")
+    # 6) 실시간 API v2 재조회가 빈 응답(0건)을 돌려줄 때 빈 결과 안내
+    empty_q = {"question": {"text": "사랑니 발치 잘하는 치과 추천해 줘", "categories": ["services-health-dental"]},
+               "week_start": "2026-12-20", "methodology_version": "7.2", "models": [], "responses": []}
+    ep.route("**/api/v2/questions/*/results*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(empty_q)))
+    ep.locator("#live-run").click()
+    ep.wait_for_timeout(900)
+    expect(ep.locator("#report-body .empty-state").count() >= 1 and "0건" in ep.locator("#report-body .empty-state").first.inner_text(), "live-question-empty")
+    expect("인용 0건" in ep.locator("#live-status").inner_text(), "live-question-zero-status")
+    ep.locator("#report-body .empty-state [data-act=restore]").click(); ep.wait_for_timeout(700)
+    expect("공공·공식" in ep.locator(".report .big-figure").first.inner_text(), "live-restore")
+    ep.unroute("**/api/v2/questions/*/results*")
+    empty_r = {"week_start": "2026-12-20", "methodology_version": "7.2", "total": 0, "rankings": []}
+    ep.route("**/api/v2/categories/*/rankings*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(empty_r)))
+    ep.locator("[data-live=rankings]").click(); ep.wait_for_timeout(800)
+    expect(ep.locator("#live-result .empty-state [data-live=rankings]").count() >= 1, "live-rankings-empty")
+    ep.unroute("**/api/v2/categories/*/rankings*")
+    if eerrs:
+        bad.append(("empty-state-interactions-errors", list(eerrs)[:6]))
+    ectx.close()
     b.close()
 
 # 내부 링크 200 확인

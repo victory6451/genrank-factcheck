@@ -108,6 +108,12 @@ SITE_URL="https://victory6451.github.io/genrank-factcheck" python3 scripts/build
 `assets/domain_buckets.json`(906 도메인)과 `assets/cited_domains.json`(GenRank 인용 도메인 808개 색인,
 `analyze.py` 가 매번 다시 생성)을 내려받아 붙여넣은 답변의 출처를 브라우저 안에서만 분류·대조합니다.
 
+**4차 고도화 브라우저 기능(서버 호출 없음):**
+- **원클릭 반박 재질문 생성기** — 질문/붙여넣은 답변의 상업·블로그 도메인·교차 오염 도메인·누락된 공공 근거를 프롬프트에 자동 삽입해 3종(광고·블로그 제외 / 공식·심평원 근거 강제 / 비용·부작용 대조)을 만들고 `navigator.clipboard` 로 복사합니다.
+- **예약 전날 밤 체크카드** — `assets/site-data.json` 의 `meta.call_questions`(분야 12개 × 전화 질문 3개)·`meta.verify_links` 와 질문 응답(`assets/q/{slug}.json`)으로 Canvas를 그려 PNG로 저장합니다.
+- **반박 효과 시뮬레이터** — `assets/sim_citations.json`(질문 74 × 인용 2,530건의 `[질문, AI, 도메인]` 압축 배열, 빌드 때 생성)으로 토글·질문 범위별 생존 인용·도메인·AI 6곳 생존율을 계산합니다.
+- **빈 결과 안내** — 실시간 재조회가 빈 응답(인용 0건·순위 0건·패널 0곳·지역 0곳)을 돌려줄 때도 이유를 설명하고 스냅샷으로 되돌아갈 버튼을 띄웁니다.
+
 ## 6. 규칙 · 한계
 
 - API 키는 출력·저장하지 않으며, 오류 메시지에서도 키 값과 `Bearer …` 토큰을 `[REDACTED]`로 가립니다.

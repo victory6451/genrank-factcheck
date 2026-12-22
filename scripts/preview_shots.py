@@ -45,6 +45,41 @@ with sync_playwright() as p:
     out["qcross_count"] = pg.locator(".qcross").count()
     out["week_banner_hidden_today"] = pg.locator("#week-banner").get_attribute("hidden") is not None
 
+    # ---------- 1a-2) 4차 고도화: 반박 재질문 · 체크카드 PNG · 반박 효과 시뮬레이터 ----------
+    pg.wait_for_function("() => { const c = document.querySelector('.cc-canvas'); return c && c.getAttribute('data-ready') === '1'; }", timeout=8000)
+    out["v4_reprompt_cards"] = pg.locator("#reprompt .rp-card").count()
+    out["v4_reprompt_badges"] = pg.locator("#reprompt .rp-badge").all_inner_texts()[:1]
+    out["v4_reprompt_blocked"] = pg.locator("#reprompt .rp-blocked").inner_text().replace("\n", " ")
+    out["v4_reprompt_prompt1_head"] = pg.locator("#reprompt .rp-text").first.inner_text()[:140]
+    out["v4_reprompt_prompt2_head"] = pg.locator("#reprompt .rp-text").nth(1).inner_text()[:140]
+    out["v4_reprompt_prompt3_head"] = pg.locator("#reprompt .rp-text").nth(2).inner_text()[:140]
+    out["v4_checkcard_ready"] = pg.locator(".cc-canvas").get_attribute("data-ready")
+    out["v4_checkcard_size"] = pg.evaluate("(() => { const c=document.querySelector('.cc-canvas'); return [c.width,c.height]; })()")
+    out["v4_checkcard_pixel_alpha"] = pg.evaluate("(() => { const c=document.querySelector('.cc-canvas'); return c.getContext('2d').getImageData(5,5,1,1).data[3]; })()")
+    out["v4_checkcard_questions"] = pg.locator(".cc-q-list li").all_inner_texts()
+    out["v4_sim_headline_initial"] = pg.locator("#sim-result .sim-headline").inner_text()
+    pg.locator('[data-sim-filter="community"]').check(); pg.wait_for_timeout(250)
+    out["v4_sim_after_blog_off"] = pg.locator("#sim-result .sim-headline").inner_text()
+    out["v4_sim_models_after"] = pg.locator("#sim-result .sim-model-row").all_inner_texts()
+    pg.locator('[data-sim-filter="publicmedia"]').check(); pg.wait_for_timeout(250)
+    out["v4_sim_after_public_only"] = pg.locator("#sim-result .sim-headline").inner_text()
+    pg.locator("#sim-reset").click(); pg.wait_for_timeout(250)
+    pg.locator("#reprompt [data-copy-el]").first.click(); pg.wait_for_timeout(300)
+    out["v4_reprompt_copy_toast"] = pg.locator("#toast").inner_text() if pg.locator("#toast").count() else ""
+    try:
+        out["v4_reprompt_clipboard_head"] = pg.evaluate("navigator.clipboard.readText()")[:100]
+    except Exception as e:
+        out["v4_reprompt_clipboard_head"] = "read-failed:" + str(e)[:60]
+    try:
+        with pg.expect_download(timeout=6000) as dl:
+            pg.locator("[data-cc-download]").click()
+        d = dl.value
+        out["v4_checkcard_download_name"] = d.suggested_filename
+        d.save_as("scratch/checkcard_download_test.png")
+        out["v4_checkcard_download_bytes"] = os.path.getsize("scratch/checkcard_download_test.png")
+    except Exception as e:
+        out["v4_checkcard_download_err"] = str(e)[:160]
+
     # ---------- 1b) 복붙 즉시 감별기: 예시 2개 + 링크 없는 답변 + 직접 입력 ----------
     pg.locator("[data-audit-example=dental]").click(); pg.wait_for_timeout(800)
     out["audit_dental_badge"] = pg.locator("#audit-result .signal-badge").first.inner_text()
@@ -52,6 +87,8 @@ with sync_playwright() as p:
     out["audit_dental_domains"] = pg.locator("#audit-result .audit-domains").inner_text().replace("\n", " ")[:220]
     out["audit_dental_actions"] = pg.locator("#audit-result .audit-actions").inner_text().replace("\n", " | ")[:200]
     out["audit_dental_cited"] = pg.locator("#audit-result").inner_text().count("GenRank.com 실측 인용에도")
+    out["v4_audit_reprompt_cards"] = pg.locator("#reprompt-audit .rp-card").count()
+    out["v4_audit_reprompt_badge"] = pg.locator("#reprompt-audit .rp-badge").first.inner_text()
     pg.locator("#audit").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
     pg.screenshot(path="scratch/qa_audit_dental.png")
     pg.locator("[data-audit-example=insurance]").click(); pg.wait_for_timeout(800)
@@ -233,6 +270,7 @@ with sync_playwright() as p:
     pg3.goto(BASE + "/about/index.html", wait_until="networkidle")
     out["about_genrank_sections"] = pg3.evaluate("document.querySelector('main').innerText.includes('실시간 API v2 재조회') && document.querySelector('main').innerText.includes('genrank_api.py')")
     out["about_v3_section"] = pg3.evaluate("document.querySelector('main').innerText.includes('09 · NEW IN V3') && document.querySelector('main').innerText.includes('교차 오염') && document.querySelector('main').innerText.includes('weekly-genrank-refresh.yml')")
+    out["about_v4_section"] = pg3.evaluate("document.querySelector('main').innerText.includes('10 · NEW IN V4') && document.querySelector('main').innerText.includes('반박 재질문 생성기') && document.querySelector('main').innerText.includes('체크카드') && document.querySelector('main').innerText.includes('반박 효과 시뮬레이터')")
     out["static_errors"] = list(errs3)
     ctx3.close()
 
@@ -247,6 +285,9 @@ with sync_playwright() as p:
     out["mobile_client_w"] = m.evaluate("document.documentElement.clientWidth")
     out["mobile_gamham"] = m.locator("#gamham").is_visible()
     out["mobile_gamham_sample_btn"] = m.locator("#gamham [data-gm=sample-add]").count()
+    out["mobile_reprompt_cards"] = m.locator("#reprompt .rp-card").count()
+    out["mobile_checkcard_ready"] = m.locator(".cc-canvas").get_attribute("data-ready")
+    out["mobile_sim_toggles"] = m.locator("[data-sim-filter]").count()
     m.locator("[data-audit-example=dental]").click(); m.wait_for_timeout(800)
     m.locator("#audit").scroll_into_view_if_needed(); m.wait_for_timeout(200)
     m.screenshot(path="scratch/qa_mobile_audit.png")

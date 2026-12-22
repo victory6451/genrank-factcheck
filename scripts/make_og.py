@@ -202,10 +202,10 @@ def generate_all(S, site_dir):
         vk = verdict_key(official_share)
         return base(kicker, title, sub, vk, caption, buckets, total, fl)
 
-    # 홈
-    save(make("주간 팩트체크 리포트 · 광고인가 근거인가",
-              "AI 추천 감별기",
-              "GenRank.com이 AI 6곳에 던진 질문과 답변에서 인용 출처를 감별합니다",
+    # 홈 — 4차: 여는 순간(사랑니 발치 예약 전날 밤) 고정
+    save(make("사랑니 발치 예약 전날 밤 · 2040 소비자",
+              "사랑니 발치 예약 전날 밤",
+              "AI가 추천한 치과는 광고·블로그일까 공식 근거일까 — GenRank.com 실측으로 감별",
               ov["official_share"],
               f"AI 6곳 추천 근거의 {ov['commercial_share']}%가 상업·블로그",
               ov["buckets"], ov["total_citations"]),

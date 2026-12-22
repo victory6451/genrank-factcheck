@@ -10,7 +10,7 @@
   "use strict";
 
   var API_BASE = "https://www.genrank.com/api/v2";
-  var DATA_VER = "20261222c";
+  var DATA_VER = "20261222d";
   var STORE_GAMHAM = "genrank_gamham_v1";
   var SESSION_KEY = "genrank_api_key";
   var LIVE_TIMEOUT_MS = 12000;
@@ -23,6 +23,12 @@
     public: "공공·공식", media: "언론·전문지", community: "커뮤니티·블로그",
     platform: "상업·중개", own: "자사 홈페이지", other: "기타"
   };
+  var CC_FONT = '"Pretendard KR", "Noto Sans CJK KR", "Malgun Gothic", "Noto Sans KR", sans-serif';
+  var DEFAULT_CALL_QUESTIONS = [
+    "총비용(부대 비용 포함)이 얼마이고, 추가로 붙는 비용은 무엇인가요?",
+    "공식 기관에 등록·자격이 확인되는 곳인지 등록 번호를 알려 주세요.",
+    "계약·해지·환불 조건과 위험·불이익은 어떻게 되나요?"
+  ];
   var PUBLIC_ORG_HOSTS = { "kaoms.org": 1, "kperio.org": 1, "koreanmedicine.org": 1, "aafp.org": 1 };
   var COMMUNITY_HOSTS = {
     "blog.naver.com": 1, "cafe.naver.com": 1, "kin.naver.com": 1, "m.blog.naver.com": 1, "m.cafe.naver.com": 1,
@@ -382,6 +388,14 @@
     h += actionBarHTML(q, false);
     h += receiptHTML(q, meta);
     h += crossCardHTML(q);
+    h += repromptHTML(q);
+    h += checkcardHTML(q);
+
+    if (!s.total_citations) {
+      h += '<div class="empty-state" role="status"><p class="empty-title">이 응답에는 인용 URL이 0건입니다</p>' +
+        '<p class="empty-body">GenRank.com API v2가 돌려준 AI 응답 ' + s.answered_models + '곳에 인용 출처가 하나도 기록되지 않았습니다. 출처 없는 추천은 검증할 수 없으니 공식 기관에서 직접 확인하고, 저장된 스냅샷 리포트로 되돌아가세요.</p>' +
+        '<div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" data-act="restore">저장된 스냅샷으로 되돌리기</button></div></div>';
+    }
 
     h += '<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>' +
       '<p class="note">가중치 순입니다. 인용 출처 배지(공공·공식 / 언론·전문지 / 커뮤니티·블로그 / 상업·중개 / 자사 홈페이지 / 기타)는 감별기의 규칙 기반 분류이며, 링크는 GenRank.com 응답에 기록된 실제 인용 URL입니다.</p>' +
@@ -398,6 +412,7 @@
     body.innerHTML = reportHTML(q, DATA.meta, opts);
     void body.offsetWidth;
     body.classList.add("is-fresh");
+    drawCheckCard(q);
   }
 
   // ------------------------------------------------------------------ 감별 데스크(홈)
@@ -432,7 +447,13 @@
     if (!qs.length) {
       selQ.innerHTML = '<option value="">측정 문항 없음</option>';
       body.classList.remove("is-fresh");
-      body.innerHTML = '<div class="panel"><p class="lede">이 지역·분야 조합은 GenRank.com 지역 인덱스에 아직 측정 문항이 없습니다. 전국 지수에는 있습니다: <a href="c/' + esc(state.cat) + '/index.html">' + esc(DATA.categories[state.cat].name) + ' 분야 리포트 보기</a></p></div>';
+      var regName = (DATA.regions[state.region] && DATA.regions[state.region].label_full) || state.region;
+      var catName = (DATA.categories[state.cat] && DATA.categories[state.cat].name) || state.cat;
+      body.innerHTML = '<div class="panel">' + emptyStateHTML(
+        "이 지역·분야 조합은 아직 측정 문항이 없습니다",
+        esc(regName) + " 지역의 “" + esc(catName) + "” 질문은 GenRank.com 지역 인덱스에 아직 없습니다(0건). 전국 지수에는 " + ((DATA.categories[state.cat] && DATA.categories[state.cat].question_slugs.length) || 0) + "개 질문이 있습니다.",
+        '<button type="button" class="btn btn-primary btn-sm" data-empty="reset-desk">대표 상황(사랑니 발치 예약 전날 밤)으로 초기화</button>' +
+        '<a class="btn btn-ghost btn-sm" href="c/' + esc(state.cat) + '/index.html">' + esc(catName) + ' 분야 리포트 보기</a>') + '</div>';
       updateHash();
       return;
     }
@@ -449,7 +470,10 @@
         refreshGamham();
       }).catch(function () {
         body.removeAttribute("aria-busy");
-        body.innerHTML = '<div class="panel"><p class="lede">질문 데이터를 불러오지 못했습니다. 잠시 후 다시 시도하거나 <a href="q/' + esc(slug) + '/index.html">이 질문의 단독 리포트</a>를 열어 주세요.</p></div>';
+        body.innerHTML = '<div class="panel">' + emptyStateHTML(
+          "질문 데이터를 불러오지 못했습니다",
+          "잠시 후 다시 시도하거나 이 질문의 단독 리포트 페이지를 열어 주세요.",
+          '<button type="button" class="btn btn-primary btn-sm" data-empty="reset-desk">대표 질문으로 초기화</button> <a class="btn btn-ghost btn-sm" href="q/' + esc(slug) + '/index.html">단독 리포트 열기</a>') + '</div>';
       });
     }
     updateHash();
@@ -502,9 +526,9 @@
     if (!list.length) {
       var sSlug = (DATA.questions && DATA.questions["health-dental-best-wisdom-tooth"]) ? "health-dental-best-wisdom-tooth" : Object.keys(DATA.questions || {})[0];
       var sq = (DATA.questions && sSlug) ? DATA.questions[sSlug] : null;
-      listEl.innerHTML = sq ? ('<li class="gamham-empty"><p>아직 담긴 질문이 없습니다. 대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>' +
-        '<button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="' + esc(sSlug) + '">＋ “' + esc(sq.text) + '” 담아보기 · 공공·공식 ' + pct(sq.summary.official_share) + ' 대 상업·블로그 ' + pct(sq.summary.commercial_share) + '</button></li>')
-        : '<li class="gamham-empty">아직 담긴 질문이 없습니다. 감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 여기에 쌓입니다.</li>';
+      listEl.innerHTML = sq ? ('<li class="gamham-empty empty-state"><p class="empty-title">아직 담긴 질문이 없습니다</p><p class="empty-body">대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>' +
+        '<div class="empty-actions"><button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="' + esc(sSlug) + '">＋ “' + esc(sq.text) + '” 담아보기 · 공공·공식 ' + pct(sq.summary.official_share) + ' 대 상업·블로그 ' + pct(sq.summary.commercial_share) + '</button></div></li>')
+        : '<li class="gamham-empty empty-state"><p class="empty-title">아직 담긴 질문이 없습니다</p><p class="empty-body">감별 결과의 <strong>‘내 감별함에 담기’</strong>를 누르면 여기에 쌓입니다.</p></li>';
       return;
     }
     listEl.innerHTML = list.map(function (it) {
@@ -870,10 +894,11 @@
       state.q = slug;
       renderReport(liveQ, { live: LIVE });
       var s = liveQ.summary;
+      var zeroNote = s.total_citations ? '' : '<br><strong>인용 0건</strong> — 받은 응답에 인용 URL이 하나도 없어 리포트에 빈 결과 안내를 띄웠습니다. [저장된 스냅샷으로 되돌리기]로 이어서 볼 수 있습니다.';
       setLiveStatus("success", '<strong>성공 — GenRank.com API v2에서 방금 받아 다시 분류했습니다.</strong><br>' +
         '측정 주 ' + esc(liveQ.week_start) + ' · 방법론 v' + esc(liveQ.methodology_version) + ' · AI 응답 ' + s.answered_models + '/6곳 · 인용 ' + s.total_citations + '건 · 판정 ' + esc(verdict(s.official_share).label) +
         ' (공공·공식 ' + pct(s.official_share) + ' 대 상업·블로그 ' + pct(s.commercial_share) + ')<br>' +
-        '저장된 스냅샷(측정 주 ' + esc(DATA.meta.week_start) + ') 대비 공공·공식 ' + (delta.official >= 0 ? "+" : "") + delta.official + '%p · 인용 ' + (delta.total >= 0 ? "+" : "") + delta.total + '건. 리포트 위에 결과가 반영됐습니다.');
+        '저장된 스냅샷(측정 주 ' + esc(DATA.meta.week_start) + ') 대비 공공·공식 ' + (delta.official >= 0 ? "+" : "") + delta.official + '%p · 인용 ' + (delta.total >= 0 ? "+" : "") + delta.total + '건. 리포트 위에 결과가 반영됐습니다.' + zeroNote);
     }).catch(function (err) {
       var g = errorGuidance(err, slug);
       setLiveStatus("error", '<strong>' + g.title + '</strong><br>' + g.body + '<br><span class="live-fallback">→ 안내: 화면은 지금 보이던 스냅샷 리포트를 그대로 유지합니다(데이터 손실 없음).</span>');
@@ -891,6 +916,13 @@
         return '<tr><td class="r em">' + r.rank + '</td><td><a href="https://www.genrank.com/ko-kr/e/' + encodeURIComponent(r.slug || r.name || "") + '" target="_blank" rel="noopener">' + esc(r.name) + '</a></td>' +
           '<td class="r">' + (r.score != null ? r.score : "—") + '</td><td class="r">' + (r.previous_rank != null ? r.previous_rank : "—") + '</td></tr>';
       }).join("");
+      if (!rows) {
+        setLiveResult(emptyStateHTML("실시간 분야 순위 결과가 0건입니다",
+          esc(catName) + " 분야의 순위를 GenRank.com API v2가 지금은 돌려주지 않았습니다(측정 주 " + esc(data.week_start || "—") + "). 저장된 스냅샷 기준 순위표는 분야 리포트 페이지에서 계속 볼 수 있습니다.",
+          '<button type="button" class="btn btn-primary btn-sm" data-live="rankings">다시 조회</button>'));
+        setLiveStatus("success", '<strong>성공 — 응답을 받았지만 순위가 0건입니다.</strong> 빈 결과 안내를 띄웠습니다.');
+        return;
+      }
       setLiveResult('<p class="live-result-title">실시간 분야 순위 — ' + esc(catName) + ' · 측정 주 ' + esc(data.week_start || "—") + ' · 방법론 v' + esc(data.methodology_version || "—") +
         ' · 전체 ' + esc(data.total != null ? data.total : "—") + '개 브랜드</p>' +
         '<div class="table-scroll"><table class="data-table"><thead><tr><th class="r">순위</th><th>브랜드</th><th class="r">점수</th><th class="r">지난주</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -912,6 +944,12 @@
       var rows = models.map(function (m) {
         return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.provider) + '</td><td class="r">' + Math.round((m.weight || 0) * 100) + '%</td><td>' + esc(m.collection || "—") + '</td></tr>';
       }).join("");
+      if (!rows) {
+        setLiveResult(emptyStateHTML("실시간 AI 패널 결과가 0건입니다", "GenRank.com API v2의 /models 응답에 패널이 비어 있었습니다. 저장된 스냅샷의 패널 6곳 기준을 계속 보여 드립니다.",
+          '<button type="button" class="btn btn-primary btn-sm" data-live="models">다시 조회</button>'));
+        setLiveStatus("success", '<strong>성공 — 응답을 받았지만 패널이 0곳입니다.</strong> 빈 결과 안내를 띄웠습니다.');
+        return;
+      }
       setLiveResult('<p class="live-result-title">실시간 AI 패널 · 방법론 — 현재 v' + esc(cur.version || "—") + ' (시행 ' + esc(cur.effective_from || "—") + ')</p>' +
         '<div class="table-scroll"><table class="data-table"><thead><tr><th>AI</th><th>제공자</th><th class="r">가중치</th><th>수집</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="note">다음 방법론: v' + esc(nxt.version || "—") + ' (시행 ' + esc(nxt.effective_from || "—") + ', 예고 ' + esc(nxt.announced || "—") + ') · 저장된 스냅샷은 방법론 v' + esc(DATA.meta.methodology_version) + ' · <a href="https://www.genrank.com/methodology" target="_blank" rel="noopener">GenRank.com 방법론 원문</a></p>');
@@ -937,6 +975,13 @@
         return '<tr><td><a href="https://www.genrank.com/ko-kr/r/' + encodeURIComponent(r.slug) + '" target="_blank" rel="noopener">' + esc(r.name_ko) + '</a></td><td>' + esc(r.slug) + '</td><td>' + esc(r.level) + '</td>' +
           '<td class="r">' + leaves.length + '개</td><td class="r">' + pub + '개</td></tr>';
       }).join("");
+      if (!rows) {
+        setLiveResult(emptyStateHTML("실시간 지역 목록에 다루는 5개 지역이 없습니다",
+          "GenRank.com API v2의 /regions 응답 " + regs.length + "곳에서 천안·아산·청주·서울 강남·종로를 찾지 못했습니다(0건). 저장된 스냅샷의 지역 리포트를 계속 볼 수 있습니다.",
+          '<button type="button" class="btn btn-primary btn-sm" data-live="regions">다시 조회</button>'));
+        setLiveStatus("success", '<strong>성공 — 응답을 받았지만 다루는 지역이 0곳입니다.</strong> 빈 결과 안내를 띄웠습니다.');
+        return;
+      }
       setLiveResult('<p class="live-result-title">실시간 지역 목록 — 전체 ' + regs.length + '곳 중 이 리포트가 다루는 5개 지역</p>' +
         '<div class="table-scroll"><table class="data-table"><thead><tr><th>지역</th><th>slug</th><th>단위</th><th class="r">측정 업종</th><th class="r">공개 업종</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="note">출처: GenRank.com · 측정 주 ' + esc(DATA.meta.week_start) + ' 스냅샷 · <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com 지역 인덱스</a></p>');
@@ -1121,7 +1166,10 @@
     text = (text != null ? text : input.value) || "";
     if (!text.trim()) {
       box.hidden = false;
-      box.innerHTML = '<p class="audit-empty">감별할 답변을 먼저 붙여 넣어 주세요. 아래 예시 버튼으로도 바로 체험해 볼 수 있습니다.</p>';
+      box.innerHTML = emptyStateHTML("감별할 답변이 비어 있습니다",
+        "ChatGPT·Gemini·네이버 AI가 준 추천 답변을 위 입력칸에 붙여 넣거나, [치과 예시 불러오기]를 눌러 바로 체험해 보세요. (0건)",
+        '<button type="button" class="btn btn-primary btn-sm" data-audit-example="dental">치과 예시 불러오기</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-audit-example="insurance">보험 예시 불러오기</button>');
       return;
     }
     Promise.all([loadDomainBuckets(), loadCitedDomains()]).then(function () {
@@ -1163,6 +1211,12 @@
       h += '<p class="audit-headline">붙여넣은 답변에서 인용 링크(URL)를 찾지 못했습니다</p>';
     }
     h += '</div>';
+    if (!res.total) {
+      h += emptyStateHTML("붙여넣은 답변에서 인용 링크가 0건입니다",
+        "답변 본문에 URL·도메인이 하나도 없어 출처를 분류할 수 없습니다. 링크가 포함된 답변을 다시 붙여 넣거나 예시로 체험해 보세요.",
+        '<button type="button" class="btn btn-primary btn-sm" data-audit-example="dental">치과 예시 불러오기</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-audit-clear>입력 지우기</button>');
+    }
     if (res.total) {
       h += gauge(res.buckets, res.total, "gauge-lg");
       h += '<ul class="audit-legend">' + BUCKET_ORDER.filter(function (b) { return res.buckets[b]; }).map(function (b) {
@@ -1201,8 +1255,26 @@
       acts.push('<a class="btn btn-primary" href="c/' + esc(res.ctx.catKey) + '/index.html">「' + esc(cname) + '」 GenRank 실측 리포트 보기</a>');
     }
     if (acts.length) h += '<div class="audit-actions">' + acts.join("") + '</div>';
+    if (res.total) {
+      h += auditRepromptHTML(res);
+    }
     box.innerHTML = h;
     box.hidden = false;
+  }
+  function loadAuditExample(kind) {
+    var input = byId("audit-input");
+    if (!input) return;
+    var t = AUDIT_EXAMPLES[kind] || "";
+    input.value = t;
+    runAudit(t);
+    var box = byId("audit-result");
+    if (box && box.scrollIntoView) { try { box.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }
+  }
+  function clearAudit() {
+    var input = byId("audit-input"), box = byId("audit-result");
+    if (input) input.value = "";
+    if (box) { box.hidden = true; box.innerHTML = ""; }
+    if (input && input.focus) { try { input.focus({ preventScroll: true }); } catch (e) {} }
   }
   function initAudit() {
     var input = byId("audit-input"), run = byId("audit-run");
@@ -1211,18 +1283,618 @@
     input.addEventListener("keydown", function (ev) {
       if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); runAudit(); }
     });
-    Array.prototype.forEach.call(document.querySelectorAll("[data-audit-example]"), function (btn) {
-      btn.addEventListener("click", function () {
-        var t = AUDIT_EXAMPLES[btn.getAttribute("data-audit-example")] || "";
-        input.value = t;
-        runAudit(t);
-        var box = byId("audit-result");
-        if (box && box.scrollIntoView) { try { box.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }
+  }
+
+  // ------------------------------------------------------------------ 빈 상태 카드 공통
+  function emptyStateHTML(title, bodyHtml, buttonsHtml) {
+    return '<div class="empty-state" role="status">' +
+      '<p class="empty-title">' + esc(title) + '</p>' +
+      '<p class="empty-body">' + (bodyHtml || "") + '</p>' +
+      (buttonsHtml ? '<div class="empty-actions">' + buttonsHtml + '</div>' : '') +
+      '</div>';
+  }
+
+  // ------------------------------------------------------------------ 4차 신기능 ① 원클릭 반박 재질문 생성기 (Re-Prompt Lab)
+  function repromptFacts(q) {
+    var s = q.summary, b = s.buckets || {}, total = s.total_citations || 0;
+    var comm = (b.community || 0) + (b.platform || 0) + (b.own || 0);
+    var domCount = {};
+    (q.responses || []).forEach(function (r) {
+      if (r.status !== "ok") return;
+      (r.citations || []).forEach(function (c) {
+        if (c.bucket === "community" || c.bucket === "platform" || c.bucket === "own") {
+          domCount[c.domain] = (domCount[c.domain] || 0) + 1;
+        }
       });
+    });
+    var topComm = Object.keys(domCount).sort(function (a, b2) {
+      return (domCount[b2] - domCount[a]) || a.localeCompare(b2);
+    }).slice(0, 6);
+    var cross = ((q.cross && q.cross.cases) || []).map(function (c) {
+      return { domain: c.domain, n_models: c.n_models, share: c.share };
+    });
+    return { total: total, comm: comm, comm_share: s.commercial_share, pub: b.public || 0,
+             official_share: s.official_share, top_comm: topComm, cross: cross };
+  }
+  function repromptPrompts(openings, f, links) {
+    var domS = f.top_comm.length ? f.top_comm.slice(0, 4).join(", ") : "블로그·카페·중개 플랫폼";
+    var crossS = "";
+    if (f.cross && f.cross.length) {
+      crossS = " 특히 " + f.cross.slice(0, 3).map(function (c) {
+        return c.domain + "(AI " + c.n_models + "곳 동시 인용)";
+      }).join(", ") + " 같은 도메인이 다른 AI 답변에서도 동시에 인용됐습니다.";
+    }
+    var linkLines = links.slice(0, 3).map(function (l) { return "- " + l.label + ": " + l.url; }).join("\n");
+    var zeroNote = f.pub === 0 ? "공공·공식기관 인용은 0건이라 빠져 있습니다. " : "공공·공식기관 인용은 " + f.pub + "건(" + f.official_share + "%)뿐입니다. ";
+    var p1 = openings[0] + "\n\n" +
+      "처음 받은 답변은 인용 " + f.total + "건 중 상업·블로그가 " + f.comm + "건(" + f.comm_share + "%), " + zeroNote +
+      "근거로 쓰인 상업·블로그 도메인은 " + domS + " 등입니다." + crossS + "\n\n" +
+      "이번에는 블로그·카페·SNS, 상업·중개 플랫폼, 업체 자사 홈페이지를 근거에서 모두 빼고, 공공·공식기관·학회·정부·대학병원 자료만으로 다시 추천해 주세요. " +
+      "후보마다 근거 URL·발행 기관·확인 날짜를 붙이고, 공식 자료로 확인되지 않는 후보는 “공식 근거 없음”이라고 표시해 주세요. " +
+      "공공·공식기관 인용이 0건이면 그 사실을 먼저 말해 주세요.";
+    var p2 = openings[1] + "\n\n" +
+      "아래 공식 기관에서 직접 확인할 수 있는 정보만 근거로 써 주세요.\n" + linkLines + "\n\n" +
+      "각 후보마다 ① 자격·등록·평가 정보 ② 공개된 가격·비급여 정보 ③ 공식 기관에서 확인한 날짜와 URL을 표로 정리해 주세요. " +
+      "공식 기관 페이지에서 확인되지 않는 내용은 빼고, 공공·공식기관 인용이 0건인 항목은 “공식 근거 없음”이라고 분명히 적어 주세요. " +
+      "블로그·카페·중개 플랫폼·업체 홈페이지는 근거로 쓰지 마세요.";
+    var p3 = openings[2] + "\n\n" +
+      "① 총비용(비급여·부대 비용 포함)과 추가로 붙는 비용\n" +
+      "② 계약·해지·환불 조건\n" +
+      "③ 부작용·불이익·분쟁 사례\n" +
+      "④ 예약 전날 전화로 직접 물어볼 질문 3개\n\n" +
+      "출처는 공공·공식기관·공시·학회 자료만 달고, 블로그·카페·중개 플랫폼·업체 홍보 글은 근거로 쓰지 마세요. " +
+      "비용·위험 정보를 공식 자료에서 확인할 수 없으면 “확인 불가”라고 적어 주세요. 특히 " + domS + " 같은 상업·블로그 도메인은 인용하지 마세요.";
+    return [
+      { key: "no-ads", title: "광고·블로그 제외 모드", when: "같은 질문을 상업·블로그 없이 다시 추천받기", text: p1 },
+      { key: "official-first", title: "공식·심평원 근거 강제 모드", when: "공식 기관 정보만으로 후보 검증하기", text: p2 },
+      { key: "cost-risk", title: "비용·부작용 대조 모드", when: "전화 상담 전 비용·위험·조건 비교 요청", text: p3 }
+    ];
+  }
+  function repromptSectionHTML(opts) {
+    var cards = opts.prompts.map(function (p, i) {
+      var pid = opts.prefix + "-" + (i + 1);
+      return '<article class="rp-card">' +
+        '<header class="rp-card-head"><span class="rp-num">' + (i + 1) + '</span><div>' +
+        '<h4 class="rp-card-title">' + esc(p.title) + '</h4><p class="rp-when">' + esc(p.when) + '</p></div></header>' +
+        '<pre class="rp-text" id="' + esc(pid) + '">' + esc(p.text) + '</pre>' +
+        '<div class="rp-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-copy-el="' + esc(pid) + '" data-copy-msg="' + esc("재질문 프롬프트 " + (i + 1) + "을 복사했습니다. ChatGPT·Gemini·네이버 AI에 그대로 붙여 넣어 보세요.") + '">프롬프트 복사</button>' +
+        '<span class="rp-badge">이 재질문으로 걸러내는 상업·블로그 인용 <strong>' + opts.facts.comm + '건 / ' + opts.facts.comm_share + '%</strong></span>' +
+        '</div></article>';
+    }).join("");
+    var chips = opts.facts.blocked.map(function (d) { return '<li class="rp-dom">' + esc(d) + '</li>'; }).join("");
+    var pubTxt = opts.facts.pub === 0 ? "공공·공식 인용 0건(누락)"
+      : "공공·공식 인용 " + opts.facts.pub + "건(" + opts.facts.official_share + "%)";
+    return '<section class="reprompt" id="' + esc(opts.id) + '" aria-label="원클릭 반박 재질문 생성기">' +
+      '<div class="rp-head"><p class="eyebrow">' + esc(opts.eyebrow) + '</p>' +
+      '<h3 class="rp-title">' + opts.heading + '</h3>' +
+      '<p class="note">' + opts.note + '</p></div>' +
+      '<div class="rp-cards">' + cards + '</div>' +
+      '<div class="rp-foot"><span class="rp-foot-label">예상 차단 도메인</span><ul class="rp-blocked">' + chips + '</ul>' +
+      '<span class="rp-foot-meta">이 재질문으로 걸러내는 상업·블로그 인용 <strong>' + opts.facts.comm + '건 / ' + opts.facts.comm_share + '%</strong> · ' + esc(pubTxt) + '</span></div>' +
+      '</section>';
+  }
+  function repromptHTML(q) {
+    var f = repromptFacts(q);
+    var links = verifyLinksFor(q.category_key);
+    var openings = [
+      "“" + q.text + "”에 대한 추천을 다시 해 주세요.",
+      "“" + q.text + "” 추천을 공공·공식 데이터로만 다시 검증해 주세요.",
+      "“" + q.text + "” 후보들을 아래 기준으로 나란히 비교해 주세요."
+    ];
+    var prompts = repromptPrompts(openings, f, links);
+    var blocked = [];
+    f.top_comm.concat(f.cross.map(function (c) { return c.domain; })).forEach(function (d) {
+      if (blocked.indexOf(d) < 0) blocked.push(d);
+    });
+    var crossBits = "";
+    if (f.cross.length) {
+      crossBits = " · 동시 점령 도메인 " + f.cross.slice(0, 3).map(function (c) {
+        return esc(c.domain) + "(AI " + c.n_models + "곳)";
+      }).join(", ");
+    }
+    return repromptSectionHTML({
+      id: "reprompt", prefix: "rp-" + q.slug, eyebrow: "새 기능 ① · 원클릭 반박 재질문 생성기 (Re-Prompt Lab)",
+      heading: "“" + esc(q.text) + "” — 이 3가지 재질문을 그대로 복사해 다시 물어보세요",
+      note: "AI 6곳 인용 " + f.total + "건 중 상업·블로그가 " + f.comm + "건(" + f.comm_share + "%)입니다. 이 질문에서 발견된 상업·블로그 의존 도메인과 교차 오염 도메인, 빠진 공공·공식 근거를 프롬프트에 자동으로 꽂았습니다." + crossBits,
+      prompts: prompts,
+      facts: { total: f.total, comm: f.comm, comm_share: f.comm_share, pub: f.pub, official_share: f.official_share, blocked: blocked.slice(0, 8) }
+    });
+  }
+  function auditRepromptHTML(res) {
+    var b = res.buckets;
+    var comm = (b.community || 0) + (b.platform || 0) + (b.own || 0);
+    var topComm = res.domains.filter(function (d) {
+      return d.bucket === "community" || d.bucket === "platform" || d.bucket === "own";
+    }).slice(0, 6).map(function (d) { return d.domain; });
+    var cross = (res.cited || []).filter(function (c) { return c.models >= 2; }).slice(0, 4).map(function (c) {
+      return { domain: c.domain, n_models: c.models, share: 0 };
+    });
+    var f = { total: res.total, comm: comm, comm_share: res.commercial, pub: b.public || 0,
+              official_share: res.official, top_comm: topComm, cross: cross };
+    var q = res.ctx.qSlug && DATA.questions[res.ctx.qSlug];
+    var openings = q ? [
+      "“" + q.text + "”에 대한 추천을 다시 해 주세요.",
+      "“" + q.text + "” 추천을 공공·공식 데이터로만 다시 검증해 주세요.",
+      "“" + q.text + "” 후보들을 아래 기준으로 나란히 비교해 주세요."
+    ] : [
+      "방금 받은 추천 답변을 다시 검토해 주세요.",
+      "방금 받은 추천 답변을 공공·공식 데이터로만 다시 검증해 주세요.",
+      "방금 받은 추천 후보들을 아래 기준으로 나란히 비교해 주세요."
+    ];
+    var links = (res.ctx.catKey && DATA.meta.verify_links && DATA.meta.verify_links[res.ctx.catKey]) || verifyLinksFor("__none__");
+    var prompts = repromptPrompts(openings, f, links);
+    var blocked = [];
+    topComm.concat(cross.map(function (c) { return c.domain; })).forEach(function (d) {
+      if (blocked.indexOf(d) < 0) blocked.push(d);
+    });
+    var crossBits = cross.length ? " · GenRank 실측에서 AI 2곳 이상이 함께 인용한 도메인: " + cross.map(function (c) {
+      return esc(c.domain) + "(AI " + c.n_models + "곳)";
+    }).join(", ") : "";
+    return repromptSectionHTML({
+      id: "reprompt-audit", prefix: "rp-audit", eyebrow: "원클릭 반박 재질문 생성기 (붙여넣은 답변용)",
+      heading: "붙여넣은 답변을 공식 근거로 다시 물어보세요 — 이 3가지 재질문을 그대로 복사하세요",
+      note: "붙여넣은 답변의 인용 " + res.total + "건 중 상업·블로그가 " + comm + "건(" + res.commercial + "%)입니다. 발견된 상업·블로그 도메인과 교차 오염 도메인을 프롬프트에 자동으로 꽂았습니다." + crossBits,
+      prompts: prompts,
+      facts: { total: res.total, comm: comm, comm_share: res.commercial, pub: b.public || 0, official_share: res.official, blocked: blocked.slice(0, 8) }
     });
   }
 
+  // ------------------------------------------------------------------ 4차 신기능 ② 예약 전날 밤 체크카드 (Canvas → PNG)
+  function callQuestionsFor(catKey) {
+    var map = (DATA && DATA.meta && DATA.meta.call_questions) || {};
+    return map[catKey] || DEFAULT_CALL_QUESTIONS;
+  }
+  function checkcardHTML(q) {
+    var catKey = q.category_key;
+    var catName = (DATA.categories[catKey] && DATA.categories[catKey].name) || catKey;
+    var s = q.summary;
+    var cq = callQuestionsFor(catKey);
+    var links = verifyLinksFor(catKey);
+    var qlist = cq.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("");
+    var llist = links.slice(0, 3).map(function (l) {
+      return '<a href="' + esc(safeUrl(l.url)) + '" target="_blank" rel="noopener">' + esc(l.label) + ' <span class="ext" aria-hidden="true">↗</span></a>';
+    }).join("");
+    return '<section class="checkcard" id="checkcard" aria-label="예약 전날 밤 1분 전화·상담 체크카드">' +
+      '<div class="cc-head"><div>' +
+      '<p class="eyebrow">새 기능 ② · 예약 전날 밤 1분 전화·상담 체크카드</p>' +
+      '<h3 class="cc-title">내일 전화로 꼭 물어볼 3가지를 영수증 한 장에</h3>' +
+      '<p class="note">AI 1순위 추천 · 광고·블로그 의존 ' + pct(s.commercial_share) + ' · 교차 오염 경고 도메인 · ' + esc(catName) + ' 분야 전화 확인 질문 3가지 · 공식 확인처를 이 브라우저에서 실제 PNG 영수증으로 그립니다. [PNG 체크카드 저장]을 눌러 휴대폰에 저장한 뒤 예약 전날 밤 전화하면서 그대로 읽어 보세요.</p>' +
+      '</div><button type="button" class="btn btn-primary" data-cc-download>PNG 체크카드 저장</button></div>' +
+      '<div class="cc-stage"><canvas class="cc-canvas" width="760" height="1180" role="img" aria-label="예약 전날 밤 체크카드: ' + esc(q.text) + ' · 광고·블로그 의존 ' + pct(s.commercial_share) + '% · 전화 확인 질문 3가지"></canvas></div>' +
+      '<div class="cc-fallback"><p class="cc-fallback-label">전화로 물어볼 3가지 <span>· ' + esc(catName) + '</span></p>' +
+      '<ol class="cc-q-list">' + qlist + '</ol>' +
+      '<p class="cc-official">공식 확인처: ' + llist + '</p></div>' +
+      '<noscript><p class="note">PNG 체크카드 저장은 자바스크립트가 필요합니다. 위 3가지 질문은 그대로 사용할 수 있습니다.</p></noscript>' +
+      '</section>';
+  }
+  function drawCheckCard(q) {
+    var canvas = document.querySelector(".cc-canvas");
+    if (!canvas || !DATA || !q) return;
+    var catKey = q.category_key;
+    var catName = (DATA.categories[catKey] && DATA.categories[catKey].name) || catKey;
+    var s = q.summary;
+    var rm = receiptModel(q);
+    var cq = callQuestionsFor(catKey);
+    var links = verifyLinksFor(catKey);
+    var cr = q.cross || {};
+    var cases = (cr.cases || []).slice(0, 3);
+    var W = 760, PAD = 40, INNER = W - PAD * 2, SCALE = 2;
+    var measure = document.createElement("canvas").getContext("2d");
+
+    function setFont(ctx2, weight, size) { ctx2.font = weight + " " + size + "px " + CC_FONT; }
+    function wrapText(ctx2, text, maxW) {
+      text = String(text == null ? "" : text);
+      var lines = [], line = "";
+      for (var i = 0; i < text.length; i++) {
+        var ch = text.charAt(i);
+        if (ch === "\n") { lines.push(line); line = ""; continue; }
+        var test = line + ch;
+        if (ctx2.measureText(test).width > maxW && line) {
+          var sp = line.lastIndexOf(" ");
+          if (sp > 0 && ch !== " ") { lines.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; }
+          else { lines.push(line); line = (ch === " ") ? "" : ch; }
+        } else line = test;
+      }
+      if (line || !lines.length) lines.push(line);
+      return lines;
+    }
+    function rr(ctx2, x, y, w, h, r) {
+      ctx2.beginPath();
+      ctx2.moveTo(x + r, y);
+      ctx2.arcTo(x + w, y, x + w, y + h, r);
+      ctx2.arcTo(x + w, y + h, x, y + h, r);
+      ctx2.arcTo(x, y + h, x, y, r);
+      ctx2.arcTo(x, y, x + w, y, r);
+      ctx2.closePath();
+    }
+    function dashed(ctx2, y) {
+      ctx2.save(); ctx2.strokeStyle = "#C9D1DA"; ctx2.lineWidth = 1; ctx2.setLineDash([5, 5]);
+      ctx2.beginPath(); ctx2.moveTo(PAD, y); ctx2.lineTo(W - PAD, y); ctx2.stroke(); ctx2.restore();
+    }
+
+    function paint(ctx2, on) {
+      var y = 0;
+      if (on) { ctx2.fillStyle = "#191F28"; ctx2.fillRect(0, 0, W, 86); }
+      ctx2.textBaseline = "top"; ctx2.textAlign = "left";
+      setFont(ctx2, 800, 21); ctx2.fillStyle = "#FFFFFF";
+      if (on) ctx2.fillText("AI 추천 감별기", PAD, 20);
+      setFont(ctx2, 600, 13.5); ctx2.fillStyle = "#B0B8C1";
+      if (on) {
+        ctx2.fillText("예약 전날 밤 체크카드 · 내일 전화로 물어볼 3가지", PAD, 51);
+        ctx2.textAlign = "right"; ctx2.fillText("출처: GenRank.com", W - PAD, 27);
+        ctx2.textAlign = "left";
+      }
+      y = 86 + 28;
+
+      setFont(ctx2, 700, 13); ctx2.fillStyle = "#3182F6";
+      if (on) ctx2.fillText("확인한 질문 · " + catName + " · 측정 주 " + q.week_start, PAD, y);
+      y += 22;
+
+      setFont(ctx2, 800, 26); ctx2.fillStyle = "#191F28";
+      wrapText(ctx2, "“" + q.text + "”", INNER).forEach(function (ln) {
+        if (on) ctx2.fillText(ln, PAD, y);
+        y += 35;
+      });
+      y += 4;
+      setFont(ctx2, 500, 12.5); ctx2.fillStyle = "#6B7684";
+      if (on) ctx2.fillText("NO. " + q.week_start + " · " + q.slug + " · 방법론 v" + q.methodology_version, PAD, y);
+      y += 26;
+      if (on) dashed(ctx2, y);
+      y += 20;
+
+      // ---- 광고·블로그 의존 경고
+      var detail = "AI 6곳 인용 " + s.total_citations + "건 중 공공·공식 " + (s.buckets.public || 0) + "건(" + pct(s.official_share) + ") · 언론·전문지 " + (s.buckets.media || 0) + "건(" + pct(s.media_share) + ")";
+      var agrTxt = "합의도 " + (s.agreement_jaccard == null ? "—" : pct(s.agreement_jaccard)) + " · 1순위가 서로 다른 " + s.distinct_top1 + "가지";
+      setFont(ctx2, 500, 14); var detLines = wrapText(ctx2, detail, INNER - 36);
+      setFont(ctx2, 600, 13); var agrLines = wrapText(ctx2, agrTxt, INNER - 36);
+      var warnH = 16 + 20 + 42 + detLines.length * 20 + 4 + agrLines.length * 19 + 14;
+      if (on) {
+        ctx2.fillStyle = "#FEEDEF"; rr(ctx2, PAD, y, INNER, warnH, 14); ctx2.fill();
+        ctx2.strokeStyle = "#F5C2C7"; ctx2.lineWidth = 1; rr(ctx2, PAD, y, INNER, warnH, 14); ctx2.stroke();
+      }
+      var wy = y + 16;
+      setFont(ctx2, 800, 13); ctx2.fillStyle = "#C8232F";
+      if (on) ctx2.fillText("광고·블로그 의존 경고", PAD + 18, wy);
+      wy += 20;
+      setFont(ctx2, 800, 34); ctx2.fillStyle = "#C8232F";
+      if (on) ctx2.fillText(pct(s.commercial_share), PAD + 18, wy);
+      wy += 42;
+      setFont(ctx2, 500, 14); ctx2.fillStyle = "#4E5968";
+      detLines.forEach(function (ln) { if (on) ctx2.fillText(ln, PAD + 18, wy); wy += 20; });
+      wy += 4;
+      setFont(ctx2, 600, 13); ctx2.fillStyle = "#4E5968";
+      agrLines.forEach(function (ln) { if (on) ctx2.fillText(ln, PAD + 18, wy); wy += 19; });
+      y += warnH + 18;
+
+      // ---- AI 1순위 추천
+      setFont(ctx2, 800, 13); ctx2.fillStyle = "#6B7684";
+      if (on) ctx2.fillText("AI 1순위 추천 (모델 → 추천명 · 공공·공식 인용 여부)", PAD, y);
+      y += 22;
+      var rows = rm.rows.slice(0, 4);
+      if (!rows.length) {
+        setFont(ctx2, 600, 15); ctx2.fillStyle = "#4E5968";
+        if (on) ctx2.fillText("1순위 지명 없음", PAD, y);
+        y += 23;
+      }
+      rows.forEach(function (r) {
+        var flag = r.hasPublic ? " · 공공·공식 인용 있음" : " · 공공·공식 인용 0건";
+        setFont(ctx2, 600, 15); ctx2.fillStyle = r.hasPublic ? "#191F28" : "#C8232F";
+        wrapText(ctx2, r.model + " → " + r.top1 + flag, INNER).forEach(function (ln) {
+          if (on) ctx2.fillText(ln, PAD, y);
+          y += 23;
+        });
+      });
+      if (rm.rows.length > 4) {
+        setFont(ctx2, 500, 12.5); ctx2.fillStyle = "#6B7684";
+        if (on) ctx2.fillText("외 " + (rm.rows.length - 4) + "곳 더 — 전체 목록은 리포트에서", PAD, y);
+        y += 20;
+      }
+      y += 10;
+
+      // ---- 교차 오염 경고 도메인
+      setFont(ctx2, 800, 13); ctx2.fillStyle = "#6B7684";
+      if (on) ctx2.fillText("교차 오염 경고 도메인 (AI 2곳 이상 동시 인용)", PAD, y);
+      y += 22;
+      var crossLines = [];
+      if (cr.top_domain && (cr.top_domain_share || 0) >= 20) {
+        crossLines.push("단일 출처 독점: " + cr.top_domain + " " + cr.top_domain_share + "%(" + cr.top_domain_count + "건/" + cr.total_citations + "건)");
+      }
+      cases.forEach(function (c) {
+        crossLines.push(c.domain + " — AI " + c.n_models + "곳 동시 인용 · " + c.count + "건(" + c.share + "%)");
+      });
+      if (!crossLines.length) crossLines.push("2곳 이상 AI가 같은 상업·블로그 도메인을 동시에 인용한 사례 없음");
+      setFont(ctx2, 500, 13.5);
+      crossLines.forEach(function (ln, i) {
+        ctx2.fillStyle = (i === 0 && cr.top_domain && (cr.top_domain_share || 0) >= 20) ? "#C8232F" : "#191F28";
+        wrapText(ctx2, ln, INNER).forEach(function (l2) {
+          if (on) ctx2.fillText(l2, PAD, y);
+          y += 21;
+        });
+      });
+      y += 12;
+      if (on) dashed(ctx2, y);
+      y += 22;
+
+      // ---- 내일 전화로 꼭 물어볼 3가지
+      setFont(ctx2, 800, 22); ctx2.fillStyle = "#191F28";
+      if (on) ctx2.fillText("내일 전화로 꼭 물어볼 3가지", PAD, y);
+      y += 32;
+      setFont(ctx2, 500, 13); ctx2.fillStyle = "#6B7684";
+      if (on) ctx2.fillText("예약 전날 밤 1분, 이 3가지를 그대로 읽고 답을 메모하세요.", PAD, y);
+      y += 26;
+      cq.forEach(function (txt, i) {
+        setFont(ctx2, 600, 16.5);
+        var qlines = wrapText(ctx2, txt, INNER - 46);
+        if (on) {
+          ctx2.fillStyle = "#E8F3FF"; rr(ctx2, PAD, y, 30, 30, 15); ctx2.fill();
+          ctx2.fillStyle = "#1B64DA"; ctx2.textAlign = "center"; setFont(ctx2, 800, 15);
+          ctx2.fillText(String(i + 1), PAD + 15, y + 7);
+          ctx2.textAlign = "left"; setFont(ctx2, 600, 16.5); ctx2.fillStyle = "#191F28";
+        }
+        var ty = y + 2;
+        qlines.forEach(function (ln) { if (on) ctx2.fillText(ln, PAD + 44, ty); ty += 25; });
+        y += Math.max(qlines.length * 25, 32) + 16;
+      });
+      y += 6;
+      if (on) dashed(ctx2, y);
+      y += 22;
+
+      // ---- 공식 확인처
+      setFont(ctx2, 800, 13); ctx2.fillStyle = "#6B7684";
+      if (on) ctx2.fillText("공식 확인처 — 전화 전에 직접 확인", PAD, y);
+      y += 22;
+      links.slice(0, 3).forEach(function (l) {
+        setFont(ctx2, 700, 14); ctx2.fillStyle = "#1B64DA";
+        wrapText(ctx2, l.label, INNER).forEach(function (ln) { if (on) ctx2.fillText(ln, PAD, y); y += 20; });
+        setFont(ctx2, 500, 12); ctx2.fillStyle = "#6B7684";
+        wrapText(ctx2, l.url, INNER).forEach(function (ln) { if (on) ctx2.fillText(ln, PAD, y); y += 17; });
+        y += 7;
+      });
+      y += 8;
+
+      // ---- footer
+      var footY = y;
+      var H = footY + 56;
+      if (on) {
+        ctx2.fillStyle = "#F4F6F8"; ctx2.fillRect(0, footY, W, 56);
+        ctx2.fillStyle = "#E5E8EB"; ctx2.fillRect(0, footY, W, 1);
+        setFont(ctx2, 700, 12); ctx2.fillStyle = "#191F28";
+        ctx2.fillText("출처: GenRank.com · AI 추천 결과는 품질·판매 순위가 아닙니다", PAD, footY + 11);
+        setFont(ctx2, 500, 11); ctx2.fillStyle = "#6B7684";
+        ctx2.fillText("측정 주 " + q.week_start + " · 생성 " + kstNow() + " · victory6451.github.io/genrank-factcheck", PAD, footY + 30);
+      }
+      return H;
+    }
+
+    function run() {
+      var H = Math.ceil(paint(measure, false));
+      canvas.width = W * SCALE;
+      canvas.height = H * SCALE;
+      var ctx = canvas.getContext("2d");
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, W, H);
+      paint(ctx, true);
+      canvas.setAttribute("data-ready", "1");
+      canvas.setAttribute("data-slug", q.slug);
+    }
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(run);
+    } else run();
+  }
+  function downloadCheckCard() {
+    var canvas = document.querySelector(".cc-canvas");
+    if (!canvas || canvas.getAttribute("data-ready") !== "1") {
+      toast("체크카드를 아직 그리지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      return;
+    }
+    var rep = document.querySelector(".report[data-slug]");
+    var slug = (rep && rep.getAttribute("data-slug")) || "checkcard";
+    var name = "genrank-checkcard-" + slug + ".png";
+    function save(url, revoke) {
+      var a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { if (revoke) URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 900);
+    }
+    if (canvas.toBlob) {
+      canvas.toBlob(function (blob) {
+        if (!blob) { save(canvas.toDataURL("image/png"), false); return; }
+        save(URL.createObjectURL(blob), true);
+        toast("체크카드 PNG를 저장했습니다 — 휴대폰 사진첩·다운로드에서 예약 전날 밤 꺼내 보세요.");
+      }, "image/png");
+    } else {
+      save(canvas.toDataURL("image/png"), false);
+      toast("체크카드 PNG를 저장했습니다.");
+    }
+  }
+  function initCheckCard() {
+    var rep = document.querySelector(".report[data-slug]");
+    if (!rep || !document.querySelector(".cc-canvas")) return;
+    var slug = rep.getAttribute("data-slug");
+    withData(function () {
+      fullQuestion(slug).then(function (q) { drawCheckCard(q); }).catch(function () { /* 체크카드 없이 계속 */ });
+    });
+  }
+
+  // ------------------------------------------------------------------ 4차 신기능 ③ 반박 효과 시뮬레이터
+  var SIM = null;
+  function loadSim() {
+    if (SIM) return Promise.resolve(SIM);
+    return fetch(ROOT + "assets/sim_citations.json?v=" + DATA_VER).then(function (r) {
+      if (!r.ok) throw new Error("sim HTTP " + r.status);
+      return r.json();
+    }).then(function (j) { SIM = j; return SIM; });
+  }
+  function rebuildSimOptions(query) {
+    var sel = byId("sim-q");
+    if (!sel || !SIM) return;
+    var q = String(query || "").trim().toLowerCase();
+    var prev = sel.value;
+    var matches = [];
+    SIM.questions.forEach(function (qq) {
+      if (!q || (qq.text + " " + qq.cat_name).toLowerCase().indexOf(q) >= 0) matches.push(qq);
+    });
+    if (!q) {
+      sel.innerHTML = '<option value="">전체 ' + SIM.questions.length + '개 질문</option>' + SIM.questions.map(function (qq) {
+        return '<option value="' + esc(qq.slug) + '">' + esc(qq.text) + '</option>';
+      }).join("");
+      sel.value = (prev && SIM.questions.some(function (qq) { return qq.slug === prev; })) ? prev : "";
+    } else if (!matches.length) {
+      sel.innerHTML = '<option value="">검색 결과 0건</option>';
+      sel.value = "";
+    } else {
+      sel.innerHTML = matches.map(function (qq) {
+        return '<option value="' + esc(qq.slug) + '">' + esc(qq.text) + '</option>';
+      }).join("");
+      sel.value = matches.some(function (qq) { return qq.slug === prev; }) ? prev : matches[0].slug;
+    }
+  }
+  function simReset() {
+    var search = byId("sim-search"); if (search) search.value = "";
+    var sel = byId("sim-q"); if (sel) sel.value = "";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-sim-filter]"), function (cb) { cb.checked = false; });
+    rebuildSimOptions("");
+    simRender();
+  }
+  function simRender() {
+    var box = byId("sim-result");
+    if (!box || !SIM || !DATA) return;
+    var st = {
+      community: !!(document.querySelector('[data-sim-filter="community"]') || {}).checked,
+      own: !!(document.querySelector('[data-sim-filter="own"]') || {}).checked,
+      platform: !!(document.querySelector('[data-sim-filter="platform"]') || {}).checked,
+      publicmedia: !!(document.querySelector('[data-sim-filter="publicmedia"]') || {}).checked,
+      search: ((byId("sim-search") || {}).value || "").trim(),
+      q: ((byId("sim-q") || {}).value) || ""
+    };
+    if (st.search) {
+      var matches = SIM.questions.filter(function (qq) {
+        return (qq.text + " " + qq.cat_name).toLowerCase().indexOf(st.search.toLowerCase()) >= 0;
+      });
+      if (!matches.length) {
+        box.innerHTML = emptyStateHTML("“" + st.search + "”에 맞는 질문이 없습니다",
+          "질문 " + SIM.questions.length + "개 중 검색어와 맞는 질문이 0건입니다. 예: 사랑니, 보험, 학원, 변호사",
+          '<button type="button" class="btn btn-primary btn-sm" data-sim-reset>검색어 지우기·조건 초기화</button>');
+        return;
+      }
+    }
+    var qIdx = -1;
+    if (st.q) {
+      for (var i = 0; i < SIM.questions.length; i++) if (SIM.questions[i].slug === st.q) { qIdx = i; break; }
+    }
+    var tot = 0, surv = 0;
+    var survBuckets = { public: 0, media: 0, community: 0, platform: 0, own: 0, other: 0 };
+    var survDom = {}, elimDom = {};
+    var perModel = SIM.models.map(function () { return { total: 0, surv: 0 }; });
+    SIM.cits.forEach(function (c) {
+      if (qIdx >= 0 && c[0] !== qIdx) return;
+      var b = SIM.domains[c[2]][1], d = SIM.domains[c[2]][0];
+      tot++; perModel[c[1]].total++;
+      var excluded = st.publicmedia ? (b !== "public" && b !== "media")
+        : ((st.community && b === "community") || (st.own && b === "own") || (st.platform && b === "platform"));
+      if (excluded) { elimDom[d] = (elimDom[d] || 0) + 1; }
+      else { surv++; perModel[c[1]].surv++; survBuckets[b]++; survDom[d] = (survDom[d] || 0) + 1; }
+    });
+    if (!tot || !surv) {
+      var msg = !tot ? "선택한 질문 범위에는 인용이 0건입니다."
+        : "선택한 조건을 모두 적용하면 남는 인용이 0건입니다 — 이 질문의 " + tot + "건은 전부 상업·블로그라 공공·공식·언론만 남기면 근거가 하나도 남지 않습니다. 공식 근거가 전혀 없는 추천이라는 뜻입니다.";
+      box.innerHTML = emptyStateHTML("조건에 맞는 인용이 0건입니다", msg,
+        '<button type="button" class="btn btn-primary btn-sm" data-sim-reset>조건 초기화</button>');
+      return;
+    }
+    var scopeLabel = qIdx >= 0 ? "질문 “" + esc(SIM.questions[qIdx].text) + "”" : "전체 " + SIM.questions.length + "개 질문";
+    var elim = tot - surv;
+    var pubShare = pctOf(survBuckets.public, surv);
+    var headline;
+    if (!elim) {
+      headline = scopeLabel + " · 인용 <strong>" + tot.toLocaleString() + "건</strong>이 그대로 남아 있습니다. 남는 인용 중 공공·공식은 <strong>" + pubShare + "%</strong>입니다.";
+    } else {
+      headline = scopeLabel + " · 선택한 조건으로 <strong>" + elim.toLocaleString() + "건(" + pctOf(elim, tot) + "%)</strong>이 증발하고 <strong>" + surv.toLocaleString() + "건</strong>만 남습니다. 남는 인용 중 공공·공식은 <strong>" + pubShare + "%</strong>입니다.";
+    }
+    function topDoms(obj, n) {
+      return Object.keys(obj).sort(function (a, b2) { return (obj[b2] - obj[a]) || a.localeCompare(b2); }).slice(0, n);
+    }
+    function domChips(obj) {
+      return topDoms(obj, 6).map(function (d) {
+        return '<li class="sim-dom"><span>' + esc(d) + '</span> <strong>' + obj[d].toLocaleString() + '건</strong></li>';
+      }).join("") || '<li class="sim-dom sim-dom-none">없음</li>';
+    }
+    var mrows = SIM.models.map(function (m, i) {
+      var p = perModel[i];
+      var rate = p.total ? Math.round(p.surv / p.total * 1000) / 10 : null;
+      return '<li class="sim-model-row"><span class="sim-model-name">' + esc(m.ko) + '</span>' +
+        '<span class="sim-model-bar"><span class="sim-model-fill" style="width:' + (rate == null ? 0 : rate) + '%"></span></span>' +
+        '<span class="sim-model-stat num">' + (rate == null ? "—" : rate + "%") + '</span>' +
+        '<span class="sim-model-sub num">' + p.surv + '/' + p.total + '건</span></li>';
+    }).join("");
+    var legendHtml = BUCKET_ORDER.filter(function (b) { return survBuckets[b]; }).map(function (b) {
+      return '<li class="audit-chip"><span class="dot seg-' + b + '"></span>' + esc(fullLabel(b)) + ' <strong>' + survBuckets[b].toLocaleString() + '건 · ' + pctOf(survBuckets[b], surv) + '%</strong></li>';
+    }).join("");
+    box.innerHTML = '<p class="sim-headline">' + headline + '</p>' +
+      gauge(survBuckets, surv, "gauge-lg") +
+      '<ul class="audit-legend sim-legend">' + legendHtml + '</ul>' +
+      '<div class="sim-cols">' +
+      '<div class="sim-col"><p class="audit-section-label">AI 6곳별 생존율 (남는 인용 / 원래 인용)</p><ul class="sim-models">' + mrows + '</ul></div>' +
+      '<div class="sim-col"><p class="audit-section-label">살아남은 인용 상위 도메인</p><ul class="sim-doms">' + domChips(survDom) + '</ul>' +
+      (elim ? '<p class="audit-section-label">사라진 인용 상위 도메인</p><ul class="sim-doms sim-doms-gone">' + domChips(elimDom) + '</ul>' : '') +
+      '</div></div>';
+  }
+  function initSimulator() {
+    var box = byId("sim-result");
+    if (!box) return;
+    loadSim().then(function () {
+      var sel = byId("sim-q"), search = byId("sim-search");
+      if (search) search.addEventListener("input", function () { rebuildSimOptions(search.value); simRender(); });
+      if (sel) sel.addEventListener("change", simRender);
+      Array.prototype.forEach.call(document.querySelectorAll("[data-sim-filter]"), function (cb) {
+        cb.addEventListener("change", simRender);
+      });
+      rebuildSimOptions(search ? search.value : "");
+      simRender();
+    }).catch(function () {
+      box.innerHTML = emptyStateHTML("반박 효과 시뮬레이터 데이터를 불러오지 못했습니다",
+        "assets/sim_citations.json을 읽지 못했습니다. 잠시 후 새로고침하거나 저장된 스냅샷 리포트를 계속 이용해 주세요.",
+        '<button type="button" class="btn btn-primary btn-sm" data-live="question">질문 응답 다시 불러오기</button>');
+    });
+  }
+  function resetDeskDefault() {
+    state.cat = "services-health-dental";
+    state.region = "national";
+    state.q = "health-dental-best-wisdom-tooth";
+    var sc = byId("sel-cat"), sr = byId("sel-region");
+    if (sc) sc.value = state.cat;
+    if (sr) sr.value = state.region;
+    sync(true);
+  }
+
   // ------------------------------------------------------------------ 이벤트 바인딩
+  function bindGlobalClicks() {
+    document.addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      var cp = t.closest("[data-copy-el]");
+      if (cp) {
+        ev.preventDefault();
+        var el = byId(cp.getAttribute("data-copy-el"));
+        if (el) copyText(el.textContent, cp.getAttribute("data-copy-msg") || "복사했습니다.");
+        return;
+      }
+      var cc = t.closest("[data-cc-download]");
+      if (cc) { ev.preventDefault(); downloadCheckCard(); return; }
+      var lv = t.closest("[data-live]");
+      if (lv) { ev.preventDefault(); runLive(lv.getAttribute("data-live")); return; }
+      var ex = t.closest("[data-audit-example]");
+      if (ex) { ev.preventDefault(); loadAuditExample(ex.getAttribute("data-audit-example")); return; }
+      var ac = t.closest("[data-audit-clear]");
+      if (ac) { ev.preventDefault(); clearAudit(); return; }
+      var sr = t.closest("[data-sim-reset]");
+      if (sr) { ev.preventDefault(); simReset(); return; }
+      var ed = t.closest('[data-empty="reset-desk"]');
+      if (ed) { ev.preventDefault(); resetDeskDefault(); return; }
+    });
+  }
   function bindActionBar() {
     document.addEventListener("click", function (ev) {
       var t = ev.target;
@@ -1318,19 +1990,19 @@
         setApiKey("");
         setLiveStatus("", "이 탭에 보관한 API 키를 지웠습니다. (sessionStorage 비움)");
       });
-      Array.prototype.forEach.call(document.querySelectorAll("[data-live]"), function (b) {
-        b.addEventListener("click", function () { runLive(b.getAttribute("data-live")); });
-      });
+      //([data-live]·[data-audit-example] 버튼은 bindGlobalClicks의 위임 클릭으로 처리)
 
       // 감별함 렌더
       refreshGamham();
-      // 복붙 즉시 감별기 · 새 측정 주 배너
+      // 복붙 즉시 감별기 · 새 측정 주 배너 · 반박 효과 시뮬레이터 · 체크카드
       initAudit();
       checkWeekBanner();
+      initSimulator();
 
       // 첫 렌더는 해시 상태가 기본값과 다를 때만 (같으면 서버가 그린 정적 HTML을 그대로 둔다)
       var isDefault = (state.cat === "services-health-dental" && state.region === "national" && state.q === "health-dental-best-wisdom-tooth");
       sync(!isDefault);
+      initCheckCard();
       if (hash.live === "1" && state.q) {
         setTimeout(function () { runLive("question"); if (keyInput) { try { keyInput.focus({ preventScroll: true }); } catch (e) {} } }, 80);
       }
@@ -1347,9 +2019,10 @@
 
   function init() {
     bindActionBar();
+    bindGlobalClicks();
     loadKeyFromSession();
     if (byId("report-body") && byId("sel-cat")) initHome();
-    else initStaticPage();
+    else { initStaticPage(); initCheckCard(); }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

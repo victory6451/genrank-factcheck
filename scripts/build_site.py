@@ -31,7 +31,7 @@ WEB = os.path.join(ROOT, "web")
 BUCKET_ORDER = ["public", "media", "community", "platform", "own", "other"]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 # 정적 자원 캐시 버스트: HTML을 새로 받은 방문자가 예전 JS/CSS를 쓰지 않도록 버전을 붙인다
-ASSET_VER = "20261222c"
+ASSET_VER = "20261222d"
 
 # 신호등 판정 기준 (app.js의 verdict()와 동일하게 유지)
 VERDICT_GOOD = 20.0
@@ -172,6 +172,81 @@ DEFAULT_VERIFY = [
 
 def verify_links(cat_key):
     return [{"label": l, "url": u, "desc": d} for (l, u, d) in VERIFY_LINKS.get(cat_key, DEFAULT_VERIFY)]
+
+
+# ------------------------------------------------------------------ 예약 전날 밤 전화·상담 체크카드 3질문(분야별)
+# app.js의 CALL_QUESTIONS와 같은 내용을 유지한다(site-data.json meta.call_questions로도 내려보냄).
+CALL_QUESTIONS = {
+    "services-health-dental": [
+        "사랑니가 매복·수평으로 누워 신경과 가까운지, 발치 전 3D CT(파노라마)로 확인하나요?",
+        "비급여 진료비 총액(발치·CT·마취·재진 포함)이 얼마이고, 추가로 붙는 비용은 무엇인가요?",
+        "수면진료·추가 국소마취 비용과 회복 기간을 알려 주세요. 구강악안면외과 전문의가 직접 발치하나요?",
+    ],
+    "services-health-dermatology": [
+        "여드름 흉터·색소침착 시술을 하는 전문의 자격과 시술 경력이 어떻게 되나요?",
+        "비급여 시술비 총액과 회차별 추가 비용(마취·재생·압출 등)은 얼마인가요?",
+        "다운타임·부작용(붓기·색소침착·감염)이 생기면 재진과 보상은 어떻게 되나요?",
+    ],
+    "services-health-orthopedics": [
+        "초음파·MRI 등 진단 장비를 쓰고, 수술 없이 치료할 수 있는지 먼저 봐 주실 수 있나요?",
+        "도수·주사·체외충격파 등 비급여 치료비 총액과 남는 횟수는 얼마인가요?",
+        "수술을 권한다면 비수술 대안과 회복 기간·재활 비용도 함께 알려 주세요.",
+    ],
+    "services-health-oriental": [
+        "추나·한약·침 치료의 비급여 비용과 총 예상 금액은 얼마인가요?",
+        "한약 처방 기간과 복용 중 다른 약과 겹칠 수 있는 점을 알려 주세요.",
+        "증상 호전을 판단할 기준과 재진 간격·중단 기준은 무엇인가요?",
+    ],
+    "services-legal-personal-injury": [
+        "담당 변호사의 전문 분야와 교통사고·손해배상 사건 처리 건수를 알려 주세요.",
+        "착수금·성공보수·비용(인지대·송달료·감정료)의 요율과 반환 기준은 어떻게 되나요?",
+        "내 사건의 예상 흐름(합의·소송)과 제가 준비할 서류는 무엇인가요?",
+    ],
+    "services-legal-realestate": [
+        "재건축·재개발·임대차 분쟁 중 제 사건과 같은 유형을 얼마나 다뤘나요?",
+        "선임 비용(착수금·성공보수·조정 비용)과 조정·소송 기간은 어떻게 되나요?",
+        "보증금 반환·분양에서 준비할 서류(계약서·대화 기록)와 예상 결과는 어떻게 보시나요?",
+    ],
+    "services-professional-labor": [
+        "공인노무사 자격과 부당해고·임금체불 사건 처리 경험을 알려 주세요.",
+        "상담·대리 비용은 얼마이고, 고용노동부 무료 상담(1350)과 무엇이 다른가요?",
+        "진정·소송 기간과 제가 준비할 증거(근로계약서·임금명세서·메시지)는 무엇인가요?",
+    ],
+    "services-financial-insurance": [
+        "추천한 보험이 보장하는 항목과 빠지는 항목(면책·감액·갱신 조건)은 무엇인가요?",
+        "보험료 총액과 납입 기간, 중도 해지 시 환급금과 불이익은 얼마인가요?",
+        "같은 담보를 파는 다른 보험사와 보험료·보장을 비교해 보여 주실 수 있나요?",
+    ],
+    "services-financial-loans": [
+        "금리(표면·실제 연이자율)와 중도상환수수료, 부대 비용은 얼마인가요?",
+        "제도권 금융회사나 등록 대부업체인지 등록 번호를 알려 주세요(금감원 파인 조회).",
+        "월 상환액과 총 이자, 연체 시 불이익은 어떻게 되나요?",
+    ],
+    "services-education-math": [
+        "등록 교습비와 교재비·시험비 등 총비용, 환불 규정은 어떻게 되나요?",
+        "담당 강사의 경력과 반 정원, 수업 시간표를 알려 주세요.",
+        "성적이 오르지 않을 때 중간에 바꿀 수 있는지, 보강·재수강 기준은 무엇인가요?",
+    ],
+    "services-education-english": [
+        "등록 교습비 총액과 교재비, 환불 규정은 어떻게 되나요?",
+        "레벨 테스트 방식과 반 정원, 담당 강사의 자격을 알려 주세요.",
+        "목표 점수(토익·회화)까지 보통 몇 달 걸리고, 중간 점검은 어떻게 하나요?",
+    ],
+    "services-realestate-agents": [
+        "한국공인중개사협회 등록 중개사무소인지 등록 번호와 대표를 알려 주세요.",
+        "중개보수 요율과 부가세 포함 총액, 실제로 내는 금액은 얼마인가요?",
+        "권리관계(근저당·전세권·가압류)와 관리비·대출 가능성을 서류로 확인해 주실 수 있나요?",
+    ],
+}
+DEFAULT_CALL_QUESTIONS = [
+    "총비용(부대 비용 포함)이 얼마이고, 추가로 붙는 비용은 무엇인가요?",
+    "공식 기관에 등록·자격이 확인되는 곳인지 등록 번호를 알려 주세요.",
+    "계약·해지·환불 조건과 위험·불이익은 어떻게 되나요?",
+]
+
+
+def call_questions(cat_key):
+    return CALL_QUESTIONS.get(cat_key) or DEFAULT_CALL_QUESTIONS
 
 
 def render_verify_panel(cat_pairs, heading="공신력 교차 확인"):
@@ -491,10 +566,12 @@ def render_report(S, q, root, standalone=False, live=None):
              '</dl></div>')
     h.append('</section>')
 
-    # 지금 할 행동 액션 바 → AI 추천 영수증 → 교차 오염 탐지 카드
+    # 지금 할 행동 액션 바 → AI 추천 영수증 → 교차 오염 탐지 카드 → 반박 재질문 · 체크카드
     h.append(render_action_bar(S, q, root, standalone=standalone))
     h.append(render_receipt(q, meta))
     h.append(render_cross_card_question(q))
+    h.append(render_reprompt(q))
+    h.append(render_checkcard(q, S))
 
     # AI 6곳 비교 카드
     h.append('<section class="answers"><h3 class="sec-title"><span class="sec-en">AI 6곳 비교</span>AI 6곳 답변과 인용 출처</h3>')
@@ -564,7 +641,7 @@ def render_cross_section(S):
     return f'''
   <section class="section" id="cross">
     <div class="section-head">
-      <p class="eyebrow">새 기능 ① · 교차 오염 탐지기</p>
+      <p class="eyebrow">3차 고도화 · 교차 오염 탐지기</p>
       <h2>서로 다른 AI가 같은 질문에서 똑같은 블로그·업체를 근거로 썼다</h2>
       <p class="lede">AI 6곳의 답변에 붙은 인용 URL {cr["n_citations"]:,}건을 도메인별로 역추적했습니다. 같은 질문에서 2곳 이상의 AI가 똑같은 상업·블로그 도메인을 동시에 인용한 경우를 ‘교차 오염’으로 셌습니다.</p>
     </div>
@@ -656,7 +733,7 @@ def render_timeline_section(S):
     return f'''
   <section class="section" id="timeline">
     <div class="section-head">
-      <p class="eyebrow">새 기능 ② · {tl["n_weeks"]}주 시계열 × 공공 데이터 교차 검증</p>
+      <p class="eyebrow">3차 고도화 · {tl["n_weeks"]}주 시계열 × 공공 데이터 교차 검증</p>
       <h2>AI가 1순위로 민 곳, GenRank 순위에서도 상위일까</h2>
       <p class="lede">GenRank API v2의 분야별 순위 이력({esc(str(tl.get("from_week")))} ~ {esc(str(tl.get("to_week")))}, {tl["n_weeks"]}주)과 인용 출처 감별을 나란히 놓았습니다. 순위가 움직이는 동안 AI 답변의 공공 근거는 함께 오르지 않았다는 점을 교차 검증했습니다.</p>
     </div>
@@ -722,6 +799,237 @@ def render_cross_card_question(q):
     )
 
 
+# ------------------------------------------------------------------ 4차 신기능 ① 원클릭 반박 재질문 생성기 (Re-Prompt Lab)
+def reprompt_facts(q):
+    s = q["summary"]
+    b = s.get("buckets") or {}
+    total = s.get("total_citations", 0)
+    comm = b.get("community", 0) + b.get("platform", 0) + b.get("own", 0)
+    dom_cnt = {}
+    for r in q.get("responses", []):
+        if r.get("status") != "ok":
+            continue
+        for c in r.get("citations", []):
+            if c.get("bucket") in ("community", "platform", "own"):
+                dom_cnt[c["domain"]] = dom_cnt.get(c["domain"], 0) + 1
+    top_comm = [d for d, _ in sorted(dom_cnt.items(), key=lambda kv: (-kv[1], kv[0]))[:6]]
+    cross = []
+    for c in (q.get("cross") or {}).get("cases") or []:
+        cross.append({"domain": c["domain"], "n_models": c["n_models"], "share": c["share"]})
+    return {"total": total, "comm": comm, "comm_share": s.get("commercial_share", 0.0),
+            "pub": b.get("public", 0), "official_share": s.get("official_share", 0.0),
+            "top_comm": top_comm, "cross": cross}
+
+
+def reprompt_prompts(openings, total, comm, comm_share, pub, official_share, top_comm, cross, links):
+    dom_s = ", ".join(top_comm[:4]) if top_comm else "블로그·카페·중개 플랫폼"
+    cross_s = ""
+    if cross:
+        cross_s = " 특히 " + ", ".join(f"{c['domain']}(AI {c['n_models']}곳 동시 인용)" for c in cross[:3]) + " 같은 도메인이 다른 AI 답변에서도 동시에 인용됐습니다."
+    link_lines = "\n".join(f"- {l['label']}: {l['url']}" for l in links[:3])
+    zero_note = "공공·공식기관 인용은 0건이라 빠져 있습니다. " if pub == 0 else f"공공·공식기관 인용은 {pub}건({official_share}%)뿐입니다. "
+    p1 = (f"{openings[0]}\n\n"
+          f"처음 받은 답변은 인용 {total}건 중 상업·블로그가 {comm}건({comm_share}%), {zero_note}"
+          f"근거로 쓰인 상업·블로그 도메인은 {dom_s} 등입니다.{cross_s}\n\n"
+          "이번에는 블로그·카페·SNS, 상업·중개 플랫폼, 업체 자사 홈페이지를 근거에서 모두 빼고, 공공·공식기관·학회·정부·대학병원 자료만으로 다시 추천해 주세요. "
+          "후보마다 근거 URL·발행 기관·확인 날짜를 붙이고, 공식 자료로 확인되지 않는 후보는 “공식 근거 없음”이라고 표시해 주세요. "
+          "공공·공식기관 인용이 0건이면 그 사실을 먼저 말해 주세요.")
+    p2 = (f"{openings[1]}\n\n"
+          "아래 공식 기관에서 직접 확인할 수 있는 정보만 근거로 써 주세요.\n" + link_lines + "\n\n"
+          "각 후보마다 ① 자격·등록·평가 정보 ② 공개된 가격·비급여 정보 ③ 공식 기관에서 확인한 날짜와 URL을 표로 정리해 주세요. "
+          "공식 기관 페이지에서 확인되지 않는 내용은 빼고, 공공·공식기관 인용이 0건인 항목은 “공식 근거 없음”이라고 분명히 적어 주세요. "
+          "블로그·카페·중개 플랫폼·업체 홈페이지는 근거로 쓰지 마세요.")
+    p3 = (f"{openings[2]}\n\n"
+          "① 총비용(비급여·부대 비용 포함)과 추가로 붙는 비용\n"
+          "② 계약·해지·환불 조건\n"
+          "③ 부작용·불이익·분쟁 사례\n"
+          "④ 예약 전날 전화로 직접 물어볼 질문 3개\n\n"
+          "출처는 공공·공식기관·공시·학회 자료만 달고, 블로그·카페·중개 플랫폼·업체 홍보 글은 근거로 쓰지 마세요. "
+          f"비용·위험 정보를 공식 자료에서 확인할 수 없으면 “확인 불가”라고 적어 주세요. 특히 {dom_s} 같은 상업·블로그 도메인은 인용하지 마세요.")
+    return [
+        {"key": "no-ads", "title": "광고·블로그 제외 모드", "when": "같은 질문을 상업·블로그 없이 다시 추천받기", "text": p1},
+        {"key": "official-first", "title": "공식·심평원 근거 강제 모드", "when": "공식 기관 정보만으로 후보 검증하기", "text": p2},
+        {"key": "cost-risk", "title": "비용·부작용 대조 모드", "when": "전화 상담 전 비용·위험·조건 비교 요청", "text": p3},
+    ]
+
+
+def reprompt_model(q):
+    f = reprompt_facts(q)
+    qtext = q["text"]
+    openings = [f"“{qtext}”에 대한 추천을 다시 해 주세요.",
+                f"“{qtext}” 추천을 공공·공식 데이터로만 다시 검증해 주세요.",
+                f"“{qtext}” 후보들을 아래 기준으로 나란히 비교해 주세요."]
+    prompts = reprompt_prompts(openings, f["total"], f["comm"], f["comm_share"], f["pub"], f["official_share"],
+                               f["top_comm"], f["cross"], verify_links(q["category_key"]))
+    blocked = []
+    for d in f["top_comm"] + [c["domain"] for c in f["cross"]]:
+        if d not in blocked:
+            blocked.append(d)
+    return {"prompts": prompts, "total": f["total"], "comm": f["comm"], "comm_share": f["comm_share"],
+            "pub": f["pub"], "official_share": f["official_share"], "top_comm": f["top_comm"], "cross": f["cross"],
+            "blocked_domains": blocked[:8]}
+
+
+def render_reprompt(q):
+    rp = reprompt_model(q)
+    cards = []
+    for i, p in enumerate(rp["prompts"]):
+        pid = f"rp-{esc(q['slug'])}-{i + 1}"
+        cards.append(
+            '<article class="rp-card">'
+            f'<header class="rp-card-head"><span class="rp-num">{i + 1}</span><div>'
+            f'<h4 class="rp-card-title">{esc(p["title"])}</h4><p class="rp-when">{esc(p["when"])}</p></div></header>'
+            f'<pre class="rp-text" id="{pid}">{esc(p["text"])}</pre>'
+            '<div class="rp-actions">'
+            f'<button type="button" class="btn btn-primary btn-sm" data-copy-el="{pid}" data-copy-msg="재질문 프롬프트 {i + 1}을 복사했습니다. ChatGPT·Gemini·네이버 AI에 그대로 붙여 넣어 보세요.">프롬프트 복사</button>'
+            f'<span class="rp-badge">이 재질문으로 걸러내는 상업·블로그 인용 <strong>{rp["comm"]}건 / {rp["comm_share"]}%</strong></span>'
+            '</div></article>')
+    dom_chips = "".join(f'<li class="rp-dom">{esc(d)}</li>' for d in rp["blocked_domains"])
+    cross_bits = ""
+    if rp["cross"]:
+        cross_bits = " · 동시 점령 도메인 " + ", ".join(f"{esc(c['domain'])}(AI {c['n_models']}곳)" for c in rp["cross"][:3])
+    pub_txt = ("공공·공식 인용 0건(누락)" if rp["pub"] == 0
+               else f"공공·공식 인용 {rp['pub']}건({rp['official_share']}%)")
+    return (
+        '<section class="reprompt" id="reprompt" aria-label="원클릭 반박 재질문 생성기">'
+        '<div class="rp-head">'
+        '<p class="eyebrow">새 기능 ① · 원클릭 반박 재질문 생성기 (Re-Prompt Lab)</p>'
+        f'<h3 class="rp-title">“{esc(q["text"])}” — 이 3가지 재질문을 그대로 복사해 다시 물어보세요</h3>'
+        f'<p class="note">AI 6곳 인용 {rp["total"]}건 중 상업·블로그가 {rp["comm"]}건({rp["comm_share"]}%)입니다. 이 질문에서 발견된 상업·블로그 의존 도메인과 교차 오염 도메인, 빠진 공공·공식 근거를 프롬프트에 자동으로 꽂았습니다.{cross_bits}</p>'
+        '</div>'
+        '<div class="rp-cards">' + "".join(cards) + '</div>'
+        '<div class="rp-foot"><span class="rp-foot-label">예상 차단 도메인</span><ul class="rp-blocked">' + dom_chips + '</ul>'
+        f'<span class="rp-foot-meta">이 재질문으로 걸러내는 상업·블로그 인용 <strong>{rp["comm"]}건 / {rp["comm_share"]}%</strong> · {esc(pub_txt)}</span></div>'
+        '</section>'
+    )
+
+
+# ------------------------------------------------------------------ 4차 신기능 ② 예약 전날 밤 체크카드 (PNG 저장)
+def render_checkcard(q, S):
+    cat_key = q["category_key"]
+    cat_name = S["categories"][cat_key]["name"]
+    cq = call_questions(cat_key)
+    links = verify_links(cat_key)
+    s = q["summary"]
+    qlist = "".join(f'<li>{esc(x)}</li>' for x in cq)
+    llist = "".join(
+        f'<a href="{esc(l["url"])}" target="_blank" rel="noopener">{esc(l["label"])} <span class="ext" aria-hidden="true">↗</span></a>'
+        for l in links[:3])
+    return (
+        '<section class="checkcard" id="checkcard" aria-label="예약 전날 밤 1분 전화·상담 체크카드">'
+        '<div class="cc-head"><div>'
+        '<p class="eyebrow">새 기능 ② · 예약 전날 밤 1분 전화·상담 체크카드</p>'
+        '<h3 class="cc-title">내일 전화로 꼭 물어볼 3가지를 영수증 한 장에</h3>'
+        f'<p class="note">AI 1순위 추천 · 광고·블로그 의존 {s["commercial_share"]}% · 교차 오염 경고 도메인 · {esc(cat_name)} 분야 전화 확인 질문 3가지 · 공식 확인처를 이 브라우저에서 실제 PNG 영수증으로 그립니다. [PNG 체크카드 저장]을 눌러 휴대폰에 저장한 뒤 예약 전날 밤 전화하면서 그대로 읽어 보세요.</p>'
+        '</div><button type="button" class="btn btn-primary" data-cc-download>PNG 체크카드 저장</button></div>'
+        '<div class="cc-stage"><canvas class="cc-canvas" width="760" height="1180" role="img" '
+        f'aria-label="예약 전날 밤 체크카드: {esc(q["text"])} · 광고·블로그 의존 {s["commercial_share"]}% · 전화 확인 질문 3가지"></canvas></div>'
+        '<div class="cc-fallback">'
+        f'<p class="cc-fallback-label">전화로 물어볼 3가지 <span>· {esc(cat_name)}</span></p>'
+        f'<ol class="cc-q-list">{qlist}</ol>'
+        f'<p class="cc-official">공식 확인처: {llist}</p>'
+        '</div>'
+        '<noscript><p class="note">PNG 체크카드 저장은 자바스크립트가 필요합니다. 위 3가지 질문은 그대로 사용할 수 있습니다.</p></noscript>'
+        '</section>'
+    )
+
+
+# ------------------------------------------------------------------ 4차 신기능 ③ 반박 효과 시뮬레이터
+def sim_data(S):
+    models = [{"id": m["id"], "ko": m["ko"], "short": m.get("short", ""), "weight_pct": m.get("weight_pct", 0)}
+              for m in S["meta"].get("models", [])]
+    midx = {m["id"]: i for i, m in enumerate(models)}
+    qlist = []
+    for slug, q in S["questions"].items():
+        qlist.append({"slug": slug, "text": q["text"], "cat": q["category_key"],
+                      "cat_name": S["categories"][q["category_key"]]["name"]})
+    dom_idx, doms, cits = {}, [], []
+    for qi, (slug, q) in enumerate(S["questions"].items()):
+        for r in q.get("responses", []):
+            mi = midx.get(r.get("id"))
+            if mi is None:
+                continue
+            for c in r.get("citations", []):
+                d = c["domain"]
+                di = dom_idx.get(d)
+                if di is None:
+                    di = dom_idx[d] = len(doms)
+                    doms.append([d, c["bucket"]])
+                cits.append([qi, mi, di])
+    return {"models": models, "questions": qlist, "domains": doms, "cits": cits}
+
+
+def sim_static_summary(S):
+    models = S["meta"].get("models", [])
+    per = {m["id"]: {"ko": m["ko"], "total": 0, "public": 0, "media": 0, "comm": 0, "other": 0} for m in models}
+    for slug, q in S["questions"].items():
+        for r in q.get("responses", []):
+            p = per.get(r.get("id"))
+            if not p:
+                continue
+            bc = r.get("bucket_counts") or {}
+            p["total"] += r.get("n_citations", 0)
+            p["public"] += bc.get("public", 0)
+            p["media"] += bc.get("media", 0)
+            p["comm"] += bc.get("community", 0) + bc.get("platform", 0) + bc.get("own", 0)
+            p["other"] += bc.get("other", 0)
+    rows = [per[m["id"]] for m in models if m["id"] in per]
+    rows.sort(key=lambda x: -(x["total"]))
+    return rows
+
+
+def render_simulator_section(S):
+    ov = S["overall"]; b = ov["buckets"]; tot = ov["total_citations"]
+
+    def pctv(n, d):
+        return f"{n / d * 100:.1f}" if d else "0.0"
+
+    defs = [("블로그·카페(SNS) 제외", ["community"]), ("자사 홈페이지 제외", ["own"]),
+            ("상업·중개 플랫폼 제외", ["platform"]), ("공공·공식·언론만 남기기", ["community", "platform", "own", "other"])]
+    srows = []
+    for label, rem in defs:
+        gone = sum(b.get(k, 0) for k in rem)
+        surv = tot - gone
+        pubshare = pctv(b.get("public", 0), surv)
+        srows.append(f'<tr><td>{esc(label)}</td><td class="r low">−{gone:,}건 ({pctv(gone, tot)}%)</td>'
+                     f'<td class="r"><strong>{surv:,}건</strong></td><td class="r">{pubshare}%</td></tr>')
+    static_table = ('<div class="table-card"><div class="table-scroll"><table class="data-table sim-static-table">'
+                    '<thead><tr><th>한 가지만 눌렀을 때 (전체 74개 질문)</th><th class="r">사라지는 인용</th>'
+                    '<th class="r">남는 인용</th><th class="r">남는 인용 중 공공·공식</th></tr></thead><tbody>'
+                    + "".join(srows) + '</tbody></table></div></div>')
+    qopts = "".join(f'<option value="{esc(q["slug"])}">{esc(q["text"])}</option>' for q in S["questions"].values())
+    comm_share = pctv(b.get("community", 0), tot)
+    pm_gone = b.get("community", 0) + b.get("platform", 0) + b.get("own", 0) + b.get("other", 0)
+    return f'''
+  <section class="section" id="simulator">
+    <div class="section-head">
+      <p class="eyebrow">새 기능 ③ · 반박 효과 시뮬레이터 (Before vs After)</p>
+      <h2>블로그·카페만 빼도 AI 추천 근거의 {comm_share}%가 증발합니다</h2>
+      <p class="lede">현재 실측 인용 {tot:,}건(질문 {ov["n_questions"]}개 · AI 6곳)에서 ‘블로그·카페 제외’, ‘자사 홈페이지 제외’, ‘상업·중개 플랫폼 제외’, ‘공공·공식·언론만 남기기’를 눌러 보세요. 살아남는 인용 수·도메인·AI 6곳별 생존율이 실시간으로 다시 계산됩니다. 공공·공식·언론만 남기면 {pm_gone:,}건({pctv(pm_gone, tot)}%)이 사라지고 {tot - pm_gone:,}건만 남습니다.</p>
+    </div>
+    <div class="panel sim-panel">
+      <div class="sim-toggles" role="group" aria-label="반박 재질문에서 제외할 출처 유형">
+        <label class="sim-toggle"><input type="checkbox" data-sim-filter="community"><span>블로그·카페(SNS) 제외 <em>{b.get("community", 0):,}건 · {pctv(b.get("community", 0), tot)}%</em></span></label>
+        <label class="sim-toggle"><input type="checkbox" data-sim-filter="own"><span>자사 홈페이지 제외 <em>{b.get("own", 0):,}건 · {pctv(b.get("own", 0), tot)}%</em></span></label>
+        <label class="sim-toggle"><input type="checkbox" data-sim-filter="platform"><span>상업·중개 플랫폼 제외 <em>{b.get("platform", 0):,}건 · {pctv(b.get("platform", 0), tot)}%</em></span></label>
+        <label class="sim-toggle"><input type="checkbox" data-sim-filter="publicmedia"><span>공공·공식·언론만 남기기 <em>공공 {b.get("public", 0)}건 + 언론 {b.get("media", 0)}건</em></span></label>
+      </div>
+      <div class="sim-scope">
+        <div class="field sim-field"><label for="sim-search">질문 검색</label><input id="sim-search" type="search" autocomplete="off" placeholder="예: 사랑니, 보험, 학원"></div>
+        <div class="field sim-field sim-field-wide"><label for="sim-q">질문 범위</label><select id="sim-q"><option value="">전체 {ov["n_questions"]}개 질문</option>{qopts}</select></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="sim-reset" data-sim-reset>조건 초기화</button>
+      </div>
+      <div id="sim-result" class="sim-result" aria-live="polite">
+        <p class="sim-headline">전체 인용 <strong>{tot:,}건</strong>이 남아 있습니다. 그중 공공·공식은 <strong>{ov["official_share"]}%</strong>입니다.</p>
+        <p class="note">토글을 누르면 이 영역이 실시간으로 다시 계산됩니다(자바스크립트 필요). 아래는 한 가지 조건만 눌렀을 때의 정적 비교입니다.</p>
+        {static_table}
+      </div>
+      <noscript><p class="note">반박 효과 시뮬레이터의 실시간 계산은 자바스크립트가 필요합니다. 아래 표는 조건별 정적 비교입니다.</p></noscript>
+    </div>
+  </section>
+'''
+
+
 # ------------------------------------------------------------------ 첫 화면
 def build_home(S):
     meta = S["meta"]; ov = S["overall"]; F = S["findings"]
@@ -781,7 +1089,7 @@ def build_home(S):
 
     # 여는 순간 시나리오 칩(설명 없이 바로 쓰는 진입점)
     scenario_defs = [
-        ("사랑니 발치 치과, 예약 전", "services-health-dental", "national", "health-dental-best-wisdom-tooth"),
+        ("사랑니 발치 예약 전날 밤", "services-health-dental", "national", "health-dental-best-wisdom-tooth"),
         ("보험 가입 직전", "services-financial-insurance", "national", None),
         ("수학학원 등록 전", "services-education-math", "national", None),
         ("교통사고 변호사 선임 전", "services-legal-personal-injury", "national", None),
@@ -799,21 +1107,22 @@ def build_home(S):
         if not qs or qs not in S["questions"]:
             continue
         chips.append(f'<button type="button" class="scenario-chip" data-cat="{esc(ck)}" data-region="{esc(rg)}" data-q="{esc(qs)}">{esc(label)}</button>')
-    scenarios_html = ('<div class="scenario-row" role="group" aria-label="바로 감별해 볼 상황"><span class="scenario-label">지금 바로</span>' + "".join(chips) + '</div>')
+    scenarios_html = ('<div class="scenario-row" role="group" aria-label="다른 상황으로 바꿔 보기"><span class="scenario-label">다른 상황으로 바꿔 보기</span>' + "".join(chips) + '</div>')
 
     wk_next = next_week_start(meta["week_start"])
     audit_html = render_audit_html(S)
     cross_section = render_cross_section(S)
     timeline_section = render_timeline_section(S)
+    simulator_section = render_simulator_section(S)
     # 내 감별함 — 비어 있을 때 원클릭 샘플 담기 유도
     sample_slug = default_q["slug"]
     sample_text = default_q["text"]
     sample_os = default_q["summary"]["official_share"]
     sample_cs = default_q["summary"]["commercial_share"]
     gamham_empty = (
-        '<li class="gamham-empty"><p>아직 담긴 질문이 없습니다. 대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>'
-        f'<button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="{esc(sample_slug)}">'
-        f'＋ “{esc(sample_text)}” 담아보기 · 공공·공식 {sample_os}% 대 상업·블로그 {sample_cs}%</button></li>')
+        '<li class="gamham-empty empty-state"><p class="empty-title">아직 담긴 질문이 없습니다</p><p class="empty-body">대표 질문 1건을 원클릭으로 담아 다음 측정 주와 비교해 보세요.</p>'
+        '<div class="empty-actions"><button type="button" class="btn btn-ghost btn-sm gm-sample" data-gm="sample-add" data-slug="{esc(sample_slug)}">'
+        f'＋ “{esc(sample_text)}” 담아보기 · 공공·공식 {sample_os}% 대 상업·블로그 {sample_cs}%</button></div></li>')
 
     body = f'''
 <div class="wrap">
@@ -821,9 +1130,9 @@ def build_home(S):
   <section class="hero">
     <div class="hero-grid">
       <div class="hero-main">
-        <p class="eyebrow">AI 추천 감별기 · GenRank.com 실측 · 측정 주 {esc(meta["week_start"])}</p>
-        <h1 class="hero-title">AI가 추천한 병원·보험·학원, <span class="hl-bad">광고</span>인지 <span class="hl-good">공식 근거</span>인지 10초에 가려냅니다</h1>
-        <p class="hero-sub">ChatGPT·Gemini·네이버 AI가 준 추천 답변을 그대로 붙여 넣거나, GenRank.com이 AI 6곳에 던진 74개 질문을 골라 인용 출처를 감별하세요.</p>
+        <p class="eyebrow">AI 추천 감별기 · 사랑니 발치 예약 전날 밤 · GenRank.com 실측 · 측정 주 {esc(meta["week_start"])}</p>
+        <h1 class="hero-title">사랑니 발치 예약 전날 밤, AI가 추천한 치과는 <span class="hl-bad">광고·블로그</span>일까 <span class="hl-good">공식 근거</span>일까</h1>
+        <p class="hero-sub">내일 아침 예약한 치과를 ChatGPT·네이버 AI가 블로그·중개 플랫폼을 근거로 추천했는지 인용 {default_q["summary"]["total_citations"]}건을 10초 만에 감별하고, <strong>다시 물을 반박 재질문 3종</strong>과 <strong>내일 전화로 물어볼 3가지 체크카드 PNG</strong>를 받아 가세요. 다른 상황은 아래 칩으로 바꿔 볼 수 있습니다.</p>
         {audit_html}
         {scenarios_html}
         <p class="hero-meta">측정 주 <strong>{esc(meta["week_start"])}</strong> 시작 (KST) · 방법론 v{esc(meta["methodology_version"])} · AI 6곳 응답 {ov["n_responses"]}건 · 인용 {ov["total_citations"]:,}건 — 공공·공식 {ov["official_share"]}% 대 상업·블로그 {ov["commercial_share"]}% · 질문 {ov["n_questions"]}개 중 <strong>{ov["zero_public_questions"]}개({F["zero_public_ratio"]}%)</strong>는 공공·공식 인용 0건 · <a href="about/index.html">방법론과 분류 기준</a></p>
@@ -885,6 +1194,7 @@ def build_home(S):
 
   {cross_section}
   {timeline_section}
+  {simulator_section}
 
   <section class="section" id="findings">
     <div class="section-head"><p class="eyebrow">이번 주 감별 요약</p><h2>실측 데이터에서 드러난 네 가지</h2></div>
@@ -921,9 +1231,9 @@ def build_home(S):
   </section>
 </div>
 '''
-    title = "AI 추천 감별기: 광고인가 근거인가 — AI 6곳 추천과 인용 출처 팩트체크"
-    desc = (f"AI가 추천한 병원·변호사·학원·보험의 근거를 GenRank.com 실측 데이터로 감별합니다. 측정 주 {meta['week_start']} 기준 분야 12·질문 {ov['n_questions']}·인용 {ov['total_citations']:,}건 — "
-            f"공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}%, 네이버 계열 {ov['naver_share']}%.")
+    title = "사랑니 발치 예약 전날 밤, AI 추천 치과 믿어도 될까 — AI 추천 감별기"
+    desc = (f"사랑니 발치 예약 전날 밤, ChatGPT·네이버 AI가 추천한 치과를 그대로 믿어도 될까요? GenRank.com 실측 인용 {ov['total_citations']:,}건으로 공공·공식 {ov['official_share']}% 대 상업·블로그 {ov['commercial_share']}%를 감별하고 "
+            f"반박 재질문 3종·전화 체크카드 PNG·반박 효과 시뮬레이터를 제공합니다. 측정 주 {meta['week_start']} · 질문 {ov['n_questions']}개 · 분야 12개.")
     html_out = base_page(S, title=title, desc=desc, canonical_path="index.html", og_rel="og/home.png", rel="", body=body,
                          current="home")
     write("index.html", html_out)
@@ -1261,7 +1571,7 @@ def build_about(S):
   <header class="page-head">
     <p class="kicker">방법론 · 데이터 · 한계 · AI 도구</p>
     <h1>이 리포트는 어떻게 만들었나</h1>
-    <p class="lede">“AI 추천 감별기”는 GenRank.com이 공개 API로 제공하는 AI 추천 측정 데이터를 받아, 각 AI 답변에 실제로 붙은 인용 출처를 분류하고 AI 간 합의도와 쏠림을 계산하는 팩트체크 리포트입니다.</p>
+    <p class="lede">“AI 추천 감별기”는 <strong>사랑니 발치 예약 전날 밤, ChatGPT·네이버 AI가 추천한 치과를 그대로 믿고 예약해도 될지 찝찝한 2040 소비자</strong>를 위해 만들었습니다. GenRank.com이 공개 API로 제공하는 AI 추천 측정 데이터를 받아 각 AI 답변에 실제로 붙은 인용 출처를 분류하고, 그대로 다시 물을 반박 재질문·전화 체크카드·반박 효과 시뮬레이터를 제공합니다.</p>
   </header>
 
   <h3 class="sec-title"><span class="sec-en">01 · DATA</span>데이터와 측정 주</h3>
@@ -1344,10 +1654,21 @@ def build_about(S):
     <li><strong>새 측정 주 자동 갱신</strong> — 저장소 <code>.github/workflows/weekly-genrank-refresh.yml</code>이 매주 일요일 01:00 KST(<code>cron: '0 16 * * 6'</code>)에 <code>collect_snapshot.py → classify_sources.py → analyze.py → build_site.py</code>를 실행해 <code>gh-pages</code>를 자동 배포합니다. 화면에서도 현재 날짜(KST)가 <code>meta.week_start</code> + 7일을 넘기면 상단 배너로 알리고, 원클릭으로 GenRank API v2 최신 응답을 다시 불러옵니다.</li>
   </ul>
   </div>
+
+  <h3 class="sec-title"><span class="sec-en">10 · NEW IN V4</span>4차 고도화 — 반박 도구 + 행동 카드(재질문 생성기 · 전화 체크카드 · 반박 효과 시뮬레이터)</h3>
+  <div class="panel">
+  <ul class="col-list">
+    <li><strong>여는 순간 고정</strong> — 첫 화면·제목·설명·README·이 페이지 첫 문단을 모두 “사랑니 발치 예약 전날 밤, ChatGPT·네이버 AI가 추천한 치과를 그대로 믿어도 될지 찝찝한 2040 소비자” 한 사람·한 순간으로 통일했습니다. 다른 11개 분야는 첫 화면의 ‘다른 상황으로 바꿔 보기’ 전환 칩과 감별 데스크에서 그대로 쓸 수 있습니다(분야 12 · 질문 {ov["n_questions"]}개 데이터 유지).</li>
+    <li><strong>원클릭 반박 재질문 생성기 (Re-Prompt Lab)</strong> — 선택한 질문(또는 붙여넣은 AI 답변)에서 발견된 상업·블로그 의존 도메인·교차 오염 도메인·빠진 공공·공식 근거를 자동으로 꽂아, ChatGPT·Gemini·네이버 AI에 그대로 복사해 다시 물을 수 있는 맞춤 재질문 프롬프트 3종(광고·블로그 제외 모드 / 공식·심평원 근거 강제 모드 / 비용·부작용 대조 모드)을 즉시 생성합니다. 원클릭 복사 + 토스트 + 예상 차단 도메인 배지(‘이 재질문으로 걸러내는 상업·블로그 인용 N건 / N%’)를 붙입니다.</li>
+    <li><strong>예약 전날 밤 1분 전화·상담 체크카드 (PNG 저장)</strong> — HTML Canvas로 동적 생성하는 영수증형 1장 PNG 체크카드. 확인한 질문·AI 1순위 추천명·광고·블로그 의존 경고(%)·교차 오염 경고 도메인·분야별 맞춤 ‘내일 전화해서 꼭 물어볼 3가지’·공식 확인처(심평원 등) URL을 담고, 모바일에서 [PNG 체크카드 저장]으로 내려받을 수 있습니다.</li>
+    <li><strong>반박 효과 시뮬레이터 (Before vs After)</strong> — 실측 인용 {ov["total_citations"]:,}건(질문 {ov["n_questions"]}개)에서 ‘블로그·카페 제외’, ‘자사 홈페이지 제외’, ‘상업·중개 플랫폼 제외’, ‘공공·공식·언론만 남기기’ 토글과 질문 검색을 누를 때마다 살아남는 인용 수·도메인·AI 6곳별 생존율을 브라우저에서 실시간 재계산합니다.</li>
+    <li><strong>빈 결과 안내 완비</strong> — 감별 데스크(지역×분야 미측정 조합), 복붙 감별기(빈 입력·인용 링크 0건), 시뮬레이터(검색 0건·필터 후 인용 0건), 내 감별함(비어 있음), 실시간 API v2 재조회(빈 응답)까지 모든 0건 상태에서 이유를 설명하는 빈 상태 카드와 [조건 초기화]·[예시 불러오기] 버튼을 보여 줍니다.</li>
+  </ul>
+  </div>
 </div>
 '''
     title = "방법론과 분류 기준 — AI 추천 감별기"
-    desc = f"GenRank.com API v2 스냅샷({meta['week_start']} 시작 주, 방법론 v{meta['methodology_version']})을 인용 출처 6분류·합의도·쏠림 지표로 분석하는 방법과 한계, AI 도구 사용 범위."
+    desc = f"사랑니 발치 예약 전날 밤 AI 추천 치과 감별기를 만든 방법. GenRank.com API v2 스냅샷({meta['week_start']} 시작 주, 방법론 v{meta['methodology_version']})의 인용 출처 6분류·합의도·쏠림 지표와 한계, 반박 재질문·체크카드·시뮬레이터, AI 도구 사용 범위."
     write("about/index.html", base_page(S, title=title, desc=desc, canonical_path="about/index.html", og_rel="og/about.png", rel=root, body=body, current="about"))
 
 
@@ -1440,9 +1761,13 @@ def build_static_assets_first(S):
     with open(os.path.join(SITE, "assets", "cited_domains.json"), "w", encoding="utf-8") as f:
         json.dump(cd_out, f, ensure_ascii=False, separators=(",", ":"))
 
-    # 브라우저(app.js)가 쓰는 메타: 분야별 공식 기관 링크·다음 측정 주
+    # 브라우저(app.js)가 쓰는 메타: 분야별 공식 기관 링크·다음 측정 주·전화 체크카드 3질문
     S["meta"]["verify_links"] = {k: verify_links(k) for k in S["categories"]}
     S["meta"]["next_week_start"] = next_week_start(S["meta"]["week_start"])
+    S["meta"]["call_questions"] = {k: call_questions(k) for k in S["categories"]}
+    # 반박 효과 시뮬레이터용 압축 인용 데이터: [질문 idx, AI idx, 도메인 idx] × 2,530
+    with open(os.path.join(SITE, "assets", "sim_citations.json"), "w", encoding="utf-8") as f:
+        json.dump(sim_data(S), f, ensure_ascii=False, separators=(",", ":"))
 
     # 경량 인덱스: site/assets/site-data.json (질문 요약·분류·지역만. 응답 원문은 assets/q/{slug}.json)
     idx = {
